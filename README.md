@@ -10,7 +10,8 @@ PostgreSQL cluster. Nothing is deployed and no remote database has been touched.
 
 ```bash
 npm install
-npm run fixtures     # extract the real datasets from the source dashboard (read-only)
+npm run seed         # sample data, so the dashboard opens with 517 PO lines
+npm run fixtures     # test fixtures from the source dashboard (read-only)
 node tools/record-baseline.mjs
 npm run dev          # http://localhost:5174
 ```
@@ -32,9 +33,19 @@ npm run dev          # http://localhost:5174
 | Live stock from the Ledsone database | ⏳ UI ready; calls `/api/stock/refresh`. **Blocked on infrastructure item I3** |
 | Central shared state, login, audit trail | ⏳ schema written and validated; not deployed |
 
+**Sample data:** on first run the app loads the same datasets the original dashboard
+had embedded (517 PO lines, 5,750 mapping rows, 1,401 box details, 341 stock SKUs), so
+it opens with something on screen. Your own uploads replace it permanently. Seeding is
+best-effort and never blocks the UI.
+
 **Interim stock path:** until the server function exists, Stock Check imports a stock
 extract from a file or a paste. A snapshot is never presented as live — the as-at label
 and `isLive` flag are carried through and displayed.
+
+**Design:** ported from `vendor_dashboard (37).html` — teal `#0F5C63` primary, amber
+`#B9790C` for manual/edited values, red `#B3261E` for out-of-stock and cut, Barlow
+fonts, pill sub-tabs, and the unit colours (F2&F3 teal, Unit 3 blue, Unit 4 amber).
+Tabs are deep-linkable: `#edit`, `#map`, `#stock`.
 
 ---
 
@@ -76,7 +87,8 @@ server (as the authority) import the same module, so a rule cannot drift between
 | `npm run coverage` | suite + domain coverage (99.4% statements) |
 | `npm run test:perf` | benchmarks, legacy vs extracted |
 | `npm run typecheck` / `typecheck:app` | strict, `noUncheckedIndexedAccess` |
-| `npm run fixtures` | regenerate fixtures from the source HTML |
+| `npm run seed` | regenerate the app's sample data from the source HTML |
+| `npm run fixtures` | regenerate test fixtures from the source HTML |
 | `bash supabase/verify/run.sh` | validate the migrations locally |
 
 ---
