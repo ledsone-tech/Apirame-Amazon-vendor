@@ -1,0 +1,82 @@
+FILE: EditLineItems_-_2026-09-14T110237_496.csv
+HEADER (17): ['PO', 'Vendor', 'Warehouse', 'ASIN', 'External ID', 'External Id Type', 'Model Number', 'Title', 'Availability', 'Window Type', 'Window start', 'Window end', 'Expected date', 'Quantity Requested', 'Expected Quantity', 'Unit Cost', 'Currency code']
+PO lines: 517
+Unique POs: 25
+Unique Amazon FCs: 17
+   BRS2 - SWINDON, SWINDON                           17 lines
+   DSA6 - Wakefield, Wakefield                       11 lines
+   EMA1 - Derby, England                            136 lines
+   EMA2 - SUTTON IN ASHFIELD, Mansfield              18 lines
+   EMA4 - SUTTON COLDFIELD, Birmingham               71 lines
+   LCY3 - DARTFORD, DARTFORD                         17 lines
+   LPX2 - Liverpool, Merseyside                       8 lines
+   LTN4 - Dunstable , England                        19 lines
+   MAN1 - Altrincham, Manchester, Manchester         15 lines
+   MAN3 - Bolton, North West                         10 lines
+   MME1 - Darlington, England                         2 lines
+   MME2 - BOWBURN, North East England                56 lines
+   NCL1 - FELLING, Gateshead                          3 lines
+   NCL2 - Stockton-on-Tees, Billingham               94 lines
+   STN6 - Northampton, East Midlands                 21 lines
+   UXD1 - SUTTON COLDFIELD, Birmingham               12 lines
+   XSE6 - Sittingbourne, South East England           7 lines
+Unique ASINs: 297 | ASINs on >1 line: 124
+
+KEY PO+ASIN                    distinct=517  colliding_keys=0   extra_rows_lost=0
+KEY PO+ASIN+Warehouse          distinct=517  colliding_keys=0   extra_rows_lost=0
+KEY PO+ASIN+WH+Window start    distinct=517  colliding_keys=0   extra_rows_lost=0
+KEY FULL ROW                   distinct=517  colliding_keys=0   extra_rows_lost=0
+
+Total Quantity Requested: 1980
+Total Expected Quantity : 1980
+PO value (Exp x UnitCost): 10625.86
+Expected Quantity == 0 lines: 0
+Expected != Requested lines : 0
+Currency code      {'GBP': 517}
+Window Type        {'Delivery Window (Prepaid)': 517}
+Availability       {'Accepted: In stock': 517}
+Vendor             {'EQ73N': 517}
+External Id Type   {'EAN': 513, 'UPC': 4}
+Combo lines (Model Number has '+'): 231
+Empty cells by column:
+   (none)
+External ID not 12-14 digits: 0
+
+Per-FC value (Expected x Unit Cost), threshold 30:
+   BRS2 - SWINDON, SWINDON                           17 lines     203.79  keep
+   DSA6 - Wakefield, Wakefield                       11 lines     241.41  keep
+   EMA1 - Derby, England                            136 lines    4075.10  keep
+   EMA2 - SUTTON IN ASHFIELD, Mansfield              18 lines     155.22  keep
+   EMA4 - SUTTON COLDFIELD, Birmingham               71 lines    1319.82  keep
+   LCY3 - DARTFORD, DARTFORD                         17 lines     250.94  keep
+   LPX2 - Liverpool, Merseyside                       8 lines     141.55  keep
+   LTN4 - Dunstable , England                        19 lines     229.56  keep
+   MAN1 - Altrincham, Manchester, Manchester         15 lines     104.81  keep
+   MAN3 - Bolton, North West                         10 lines     148.16  keep
+   MME1 - Darlington, England                         2 lines     124.51  keep
+   MME2 - BOWBURN, North East England                56 lines     756.11  keep
+   NCL1 - FELLING, Gateshead                          3 lines     177.80  keep
+   NCL2 - Stockton-on-Tees, Billingham               94 lines    1605.61  keep
+   STN6 - Northampton, East Midlands                 21 lines     758.65  keep
+   UXD1 - SUTTON COLDFIELD, Birmingham               12 lines     187.35  keep
+   XSE6 - Sittingbourne, South East England           7 lines     145.47  keep
+POs spanning >1 Amazon FC: 0 of 25
+FCs receiving >1 PO: 6 of 17
+
+UPC rows (External Id Type=UPC):
+   PO=6PDCE6CV ASIN=B07DK38C57 ExtID=827158672428 (len 12) type=UPC model=DMLDT45E274
+   PO=1YV6UNNG ASIN=B07DK38C57 ExtID=827158672428 (len 12) type=UPC model=DMLDT45E274
+   PO=17A8A43P ASIN=B07DK38C57 ExtID=827158672428 (len 12) type=UPC model=DMLDT45E274
+   PO=17A8A43P ASIN=B07CQNWZ4P ExtID=691024841726 (len 12) type=UPC model=ICG95B228
+
+Window start/end distinct values: ['14/09/2026']
+Expected date distinct: 1
+Unit Cost sample: ['0.41', '0.49', '0.65', '1.01', '1.19', '1.49', '1.58', '1.69']
+
+Sample rows (PO, ASIN, Model Number, Expected, UnitCost):
+   8GBNQGEM | B0D6NC56BK | CBFF200BM | 1 | 3.39
+   8GBNQGEM | B0D5BFHKBN | LSMS320GY2PK+RPR44WH2PK | 4 | 16.89
+   8GBNQGEM | B0D5BFGM4G | LSMS320WH2PK+RPR44WH2PK | 2 | 16.89
+   8GBNQGEM | B0CXT2NJD9 | LSMS320YE2PK+RPR44WH2PK R | 1 | 16.89
+   8GBNQGEM | B0CXSXN4KX | LSMS320BI2PK+RPR44WH2PK R | 4 | 16.89
+   8GBNQGEM | B0CG5ZHJYF | LSCY290BC2PK+RPR44WH2PK | 2 | 16.89

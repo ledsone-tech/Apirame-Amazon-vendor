@@ -1,0 +1,79 @@
+Schema verification — supabase/migrations applied to a THROWAWAY local
+PostgreSQL 16 cluster. No remote database was touched.
+Run: 2026-11-18T10:15:18Z
+Reproduce with: supabase/verify/run.sh
+
+psql:supabase/verify/01_constraint_checks.sql:3: ERROR:  duplicate key value violates unique constraint "users_pkey"
+DETAIL:  Key (id)=(11111111-1111-1111-1111-111111111111) already exists.
+psql:supabase/verify/01_constraint_checks.sql:5: ERROR:  duplicate key value violates unique constraint "app_user_pkey"
+DETAIL:  Key (id)=(11111111-1111-1111-1111-111111111111) already exists.
+psql:supabase/verify/01_constraint_checks.sql:8: ERROR:  duplicate key value violates unique constraint "po_batch_market_po_type_source_sha256_key"
+DETAIL:  Key (market, po_type, source_sha256)=(UK, Weekly, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) already exists.
+psql:supabase/verify/01_constraint_checks.sql:11: ERROR:  duplicate key value violates unique constraint "po_line_identity"
+DETAIL:  Key (batch_id, row_ordinal)=(1, 1) already exists.
+--- TEST 1: two lines with the SAME PO+ASIN coexist (the D1 case) ---
+ same_po_asin_lines 
+--------------------
+                  2
+(1 row)
+
+--- TEST 2: duplicate (batch,row_ordinal) is REJECTED ---
+psql:supabase/verify/01_constraint_checks.sql:18: ERROR:  duplicate key value violates unique constraint "po_line_identity"
+DETAIL:  Key (batch_id, row_ordinal)=(1, 1) already exists.
+--- TEST 3: each line gets its OWN decision (D1 fixed) ---
+psql:supabase/verify/01_constraint_checks.sql:23: ERROR:  duplicate key value violates unique constraint "line_decision_pkey"
+DETAIL:  Key (po_line_id)=(1) already exists.
+ po_line_id | send_qty 
+------------+----------
+          1 |        5
+          2 |        7
+(2 rows)
+
+--- TEST 4: editing an imported po_line is REJECTED ---
+psql:supabase/verify/01_constraint_checks.sql:27: ERROR:  po_line is append-only: UPDATE is not permitted
+CONTEXT:  PL/pgSQL function forbid_change() line 3 at RAISE
+--- TEST 5: re-uploading the same file is REJECTED (idempotent import) ---
+psql:supabase/verify/01_constraint_checks.sql:32: ERROR:  duplicate key value violates unique constraint "po_batch_market_po_type_source_sha256_key"
+DETAIL:  Key (market, po_type, source_sha256)=(UK, Weekly, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa) already exists.
+--- TEST 6: Keep/Cut is scoped to the batch (D7 fixed) ---
+psql:supabase/verify/01_constraint_checks.sql:36: ERROR:  duplicate key value violates unique constraint "fc_decision_pkey"
+DETAIL:  Key (batch_id, fc_code)=(1, EMA1) already exists.
+ batch_id | fc_code | decision 
+----------+---------+----------
+        1 | EMA1    | cut
+(1 row)
+
+--- TEST 7: audit rows were written by triggers, not by the client ---
+    entity     | action | count 
+---------------+--------+-------
+ fc_decision   | INSERT |     1
+ line_decision | INSERT |     2
+ line_decision | UPDATE |     1
+ po_batch      | INSERT |     1
+(4 rows)
+
+--- TEST 8: version bumps on update ---
+UPDATE 1
+ po_line_id | send_qty | version 
+------------+----------+---------
+          1 |        5 |       3
+(1 row)
+
+--- TEST 9: audit_event cannot be edited ---
+psql:supabase/verify/01_constraint_checks.sql:47: ERROR:  audit_event is append-only: UPDATE is not permitted
+CONTEXT:  PL/pgSQL function forbid_change() line 3 at RAISE
+--- TEST 10: negative send_qty is REJECTED ---
+psql:supabase/verify/01_constraint_checks.sql:52: ERROR:  new row for relation "line_decision" violates check constraint "line_decision_send_qty_check"
+DETAIL:  Failing row contains (2, -1, null, null, 11111111-1111-1111-1111-111111111111, 2026-11-18 15:45:19.048004+05:30, 1).
+--- TEST 11: RLS is enabled on every application table ---
+ rls_on | total 
+--------+-------
+     16 |    16
+(1 row)
+
+--- TEST 12: mapping_resolved view is queryable ---
+ rows 
+------
+    0
+(1 row)
+

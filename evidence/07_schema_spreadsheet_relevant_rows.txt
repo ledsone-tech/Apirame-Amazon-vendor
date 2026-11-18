@@ -1,0 +1,32 @@
+Rows in 'Data Structure' matching the tables the Vendor Dashboard uses:
+
+TABLE : order_management.order_combo   (rows: 1969858)
+  subject    : Sales / Orders
+  description: Combo component breakdown per order line item. One row per component of a combo product in an order. Filtered to Amazon, eBay, Shopify, Wayfair, B&Q only.
+  entities   : id, order_item_info_id, sku, qty, color, image
+
+TABLE : order_management.order_item_info   (rows: 1171118)
+  subject    : Sales / Orders
+  description: Individual line items within each order. One or more rows per order. Filtered to Amazon, eBay, Shopify, Wayfair, B&Q only.
+  entities   : id, order_id, order_ref_id, line_item_id, item_transaction_id, item_id, product_id, variant_id, item_sku, item_price, real_sku, real_price, variation_status, item_asin, handle, item_title  (+8 more)
+
+TABLE : order_management.orders   (rows: 1077719)
+  subject    : Sales / Orders
+  description: Platform orders for Amazon, eBay, Shopify, Wayfair and B&Q (ss_source IN 1,2,3,6,16).
+  entities   : id, order_id, status, order_date, sub_source_id, total, sub_total, shipping_cost, warehouse_id, merge, market_place, tax, discount, completed_by, update_inv, is_shelf_updated
+
+TABLE : inventory.physical_product_stock   (rows: 72283)
+  subject    : Inventory & Stock
+  description: Physical stock levels and warehouse locations for component products. Each row is one product at one warehouse — contains where the product physically sits (shelf location, bulk location), shelf capacity, actual quantity, and reserved quantity. Combo/derived product stock is not in this table — combo stock is calculated from component stock via GetInvStock.
+  entities   : quantity, inventory, warehouse, reserved_quantity, shelf_quantity, shelf_capacity, product_shelf_location, product_bulk_location
+
+TABLE : inventory.products   (rows: 43936)
+  subject    : Inventory & Stock
+  description: Inventory Products table (Ledsone centralized inventory system). - Purpose: Master table of all inventory products. - Scope: Includes both component products (single, standalone products) and combo products (bundles of multiple components). - Coverage: Holds product-level details aggregated across all warehouses. - Operational note: When a new product arrives at any warehouse, it must be added to this table -- otherwise stock cannot be managed/tracked for that product. - Operational note: To combine single components into a combo product and list it on platforms, the combo product must be...
+  entities   : id, title, sku, sku_original, description, eng_description, chinese_decription, instruction_link, inventory_bool  (+2 more)
+
+TABLE : inventory.warehouse   (rows: 10)
+  subject    : Inventory & Stock
+  description: Warehouse table. - Purpose: Contains details of all our warehouses and their locations.
+  entities   : warehouse_name, warehouse, warehouse_location
+

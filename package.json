@@ -1,0 +1,49 @@
+{
+  "name": "ledsone-vendor-dashboard",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "LEDSone Amazon Vendor PO Dashboard - Phase 2 characterisation harness and shared domain rules",
+  "scripts": {
+    "fixtures": "node tools/build-fixtures.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:char": "vitest run tests/characterisation",
+    "test:rules": "vitest run tests/business-rules",
+    "test:integration": "vitest run tests/integration",
+    "test:perf": "vitest run --config vitest.perf.config.ts",
+    "coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit",
+    "dev": "vite --config app/vite.config.ts",
+    "build": "vite build --config app/vite.config.ts",
+    "preview": "vite preview --config app/vite.config.ts",
+    "typecheck:app": "tsc --noEmit -p app/tsconfig.json",
+    "seed": "node tools/build-seed.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.12",
+    "@types/node": "^22.19.0",
+    "@types/papaparse": "5.3.15",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "3.2.4",
+    "jsdom": "26.0.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.7.2",
+    "vite": "^8.3.8",
+    "vitest": "3.2.4"
+  },
+  "dependencies": {
+    "@tanstack/react-virtual": "^3.14.26",
+    "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
+    "papaparse": "5.4.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "xlsx": "^0.18.5"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "noEmit": true,
+    "types": ["node"],
+    // The app tests (tests/app/*) import app sources, which address the shared
+    // domain package through this alias. Must mirror app/tsconfig.json and
+    // the `@domain` alias in vite.config.ts / vitest.config.ts.
+    "paths": { "@domain/*": ["./src/domain/*"] }
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts", "tests/**/*.tsx", "tools/**/*.ts", "app/src/**/*.ts", "app/src/**/*.tsx"],
+  "exclude": ["node_modules", "evidence"]
+}

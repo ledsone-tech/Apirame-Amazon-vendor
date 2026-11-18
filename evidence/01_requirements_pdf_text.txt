@@ -1,0 +1,314 @@
+
+
+========== PAGE 1 ==========
+Vendor Dashboard — Requirements for Developers
+Vendor Dashboard — Requirements for
+Developers
+Nov 4, 2026 · @Rosanthan Francis
+1. Purpose
+Every week (and for bulk orders) Amazon Vendor Central sends LEDSone purchase
+orders (POs). Today the team turns each PO into picking and shipping files by hand in
+spreadsheets: map every ASIN to our real SKU, check stock, decide which warehouse
+ships it, then build the packlist, barcode labels and transfer sheets. This takes hours and
+causes packing mistakes.
+The Vendor Dashboard must do this in one place:
+Load the PO file from Vendor Central and show it exactly as received.
+Map each ASIN to the correct internal SKU (including combo and pack SKUs).
+Check stock live from the Ledsone database and pick the shipping warehouse by our
+rules.
+Let the operator decide quantities and warehouses — no automatic quantity cuts.
+Produce the files the warehouse needs: Packlist, Warehouse Transfer, Barcode labels,
+New Format picking sheet, Box Summary.
+Success looks like: a PO is uploaded, checked and every warehouse file downloaded from
+one screen, and the line and unit counts match across Stock Check, Packlist, Transfer,
+Barcode and New Format.
+Markets in scope: Amazon UK and Amazon DE. PO types: Weekly PO and Bulk PO.
+2. Users
+User What they do in the dashboard
+Vendor operations lead (owner) Uploads POs, mapping and box files; sets
+rules (stock limit, £ minimum); reviews stock;
+edits quantities and warehouses; downloads
+all files
+Page 1 of 12
+
+========== PAGE 2 ==========
+Vendor Dashboard — Requirements for Developers
+User What they do in the dashboard
+Operations staff Check mapping gaps, fix Correct SKU / EAN /
+image / box size, review Out of stock lines
+Warehouse teams (F2&F3, Unit 3, Unit 4, Receive the printed New Format, Packlist,
+Germany) Barcode labels and Transfer file for their unit;
+write box numbers on the New Format
+All users are internal LEDSone staff. Edits made by one user must be visible to the others
+(see section 9).
+3. Workflow
+end-to-end workflow · 5 steps
+The system does steps 1–3 automatically. Step 4 is always the operator's decision: the
+dashboard suggests, it never cuts quantities on its own. Step 5 must only use what the
+operator approved.
+Page 2 of 12
+
+========== PAGE 3 ==========
+Vendor Dashboard — Requirements for Developers
+4. Data and fields
+4.1 Files the user uploads
+File Source Fields used Notes
+PO file ("Edit Amazon Vendor PO, Vendor, Warehouse One file per market +
+Line Items") Central export, (Amazon FC, e.g. "BHX4 PO type. Expected
+CSV or XLSX - Coventry, West Quantity is the
+Midlands"), ASIN, quantity we ship
+External ID (EAN unless the operator
+barcode), Model changes it
+Number, Title, Window
+start, Window end,
+Quantity Requested,
+Expected Quantity,
+Unit Cost, Currency
+code
+Whole Mapping Google Sheet ASIN, Channel, Listings One per market.
+export; UK CSV, DE SKU, Correct SKU, EAN, Correct SKU may be a
+Excel Image Url, FBM Price, combo ( A+B ) or a
+Vendor Price pack ( …2PK , …APK =
+10)
+Box Details ("All Google Sheet ASIN, EAN, Channel, Gives the packing box
+Listings export Listings SKU, Correct per SKU (e.g. "c8box
+Details") SKU, Box Size, Asin Link, (12126 in)", "Cray bag")
+FBM Price, VEN Price,
+Image Url
+Page 3 of 12
+
+========== PAGE 4 ==========
+Vendor Dashboard — Requirements for Developers
+4.2 Data read from the Ledsone database (via Ledsone MCP)
+Data Table Fields
+Stock per inventory.physical_product_stock + SKU, warehouse,
+warehouse inventory.products quantity. UK: 33 =
+F2&F3, 1 = Unit 3, 8 =
+Unit 4, 6 = Unit 18. DE:
+5 Duisburg, 7
+Trossingen S, 10
+Trossingen K
+Product images inventory.product_images SKU, image path
+(fallback image)
+Seller sales, last 30 order_management.orders , Component SKU,
+days (optional, for order_item_info , order_combo pieces sold, Amazon
+info) UK + DE
+Vendor sales, last order_management.amazon_vendor_sales ASIN, units (UK only)
+30 days (optional,
+for info)
+Page 4 of 12
+
+========== PAGE 5 ==========
+Vendor Dashboard — Requirements for Developers
+4.3 Data the dashboard creates and must save
+Data Key Shared between
+users?
+Manual Send Qty per PO line PO + ASIN Yes
+Manual warehouse per PO line PO + ASIN Yes
+Keep / Cut per Amazon warehouse PO file + Amazon Yes
+FC
+Corrected Correct SKU, EAN, Image Url; Market + ASIN Yes
+added mappings for missing ASINs
+Corrected box size Market + Correct Yes
+SKU
+Settings: stock limit (default 50), £ minimum User No
+(default 30), theme
+5. Screens and views
+One web page with a header and three tabs. Tab names show the selected market, e.g.
+Whole Mapping (UK).
+Header (always visible): title and badge ("UK · Weekly PO"), UK / DE switch, Weekly PO /
+Bulk PO switch, Light / Dark theme, Upload PO file button, loaded file name with upload
+time.
+Tab Shows Actions
+Edit Line Summary cards (PO lines, POs, Search, filters, show / hide columns,
+Sheet Amazon FCs, unique SKUs, combo sort by column, Excel / CSV export,
+lines, units, PO value). PO lines set £ minimum, Keep / Cut a
+exactly as uploaded, sorted by warehouse
+Amazon warehouse A–Z.
+Warehouse value check table: WH
+No, Amazon warehouse, lines, send /
+expected units, send value (£), Keep
+/ Cut dropdown
+Page 5 of 12
+
+========== PAGE 6 ==========
+Vendor Dashboard — Requirements for Developers
+Tab Shows Actions
+Whole Mapping rows with Box Size and Search button (several values
+Mapping product image comma-separated), quick filters,
+edit Correct SKU / EAN / Image Url /
+Box Size inline (✎, Undo), add
+Correct SKU + image for PO ASINs
+not in mapping, upload new
+mapping, upload new box details,
+export
+Stock Check PO lines with Correct SKU, stock Change warehouse per line, change
+per warehouse, chosen warehouse, Send Qty, refresh live stock, view /
+Send Qty; unit and view buttons download every report
+(wireframe below)
+Stock Check wireframe · example data from PO 5SXTWU4K
+Page 6 of 12
+
+========== PAGE 7 ==========
+Vendor Dashboard — Requirements for Developers
+Stock Check button rows. Row 1: F2&F3, Unit 3, Unit 4 (DE: Germany), then Box
+Summary and Out of stock, which cover all units. Row 2 appears only after a unit is
+chosen: Packlist, Warehouse Transfer, Barcode, New Format for that unit. Every button
+shows its line count, and a unit's count must equal its Packlist count.
+6. Filters
+Filters combine (AND). Exports always download what the filters show.
+Page 7 of 12
+
+========== PAGE 8 ==========
+Vendor Dashboard — Requirements for Developers
+Screen Filter Values
+Header Market UK, DE — changes mapping, stock
+warehouses and tab labels
+Header PO type Weekly PO, Bulk PO
+Edit Line Sheet Search SKU, ASIN, EAN or title
+Edit Line Sheet PO / Amazon FC Dropdowns; FCs listed as "WH 01 — BHX4 -
+Coventry" in WH No order
+Edit Line Sheet Line type All, Combo, Single
+Whole Mapping Search Several SKUs / ASINs / EANs separated by
+commas; runs on the Search button or
+Enter and resets the quick filter to All
+Whole Mapping Channel From the mapping file
+Whole Mapping Quick filter All, PO ASINs not in mapping, SKU mismatch
+(Listings SKU ≠ Correct SKU), No box size,
+Edited
+Stock Check Search PO, ASIN, EAN, Model Number, Correct SKU
+Stock Check PO / Amazon Dropdowns, warehouses in WH No order
+warehouse
+Stock Check Mapping All, Found, Not in mapping
+Stock Check Unit F2&F3, Unit 3, Unit 4 (UK) or Germany (DE);
+Box Summary; Out of stock
+Report views (Bulk Amazon warehouse All — separate files; All — one combined
+PO) file; or one warehouse ("WH 01 — BHX4…")
+7. Business rules
+1. Send quantity. Send Qty = Expected Quantity from the PO file. The system never
+cuts quantity automatically; the operator types a new number when needed. Send
+Qty 0 moves the line to Out of stock as "Cut (manual)". Expected Quantity 0 shows as
+"Expected 0".
+Page 8 of 12
+
+========== PAGE 9 ==========
+Vendor Dashboard — Requirements for Developers
+2. Mapping. ASIN → Correct SKU from Whole Mapping, with saved manual edits applied.
+No match → "Not in mapping" (listed under Whole Mapping → PO ASINs not in
+mapping).
+3. Main product of a combo. Split Correct SKU on + . Main = the Lamp Shade part
+( LS… ); if none, the wire cage ( WC… ); else the first part. A combo line always ships
+from one warehouse.
+4. Pack SKUs. 2PK , 3PK … and APK (= 10) use the single SKU's stock in pieces divided
+by the pack size. Exception: WCB / CL / CNP packs are stocked as their own SKU.
+5. Warehouse choice — UK. The first warehouse where the main product has at least 50
+pieces (limit editable, can be switched off) and every other combo part has stock:
+F2&F3 → Unit 3 → Unit 4. WCB / CL / CNP skip Unit 4. If only Unit 18 qualifies, ship
+from F2&F3. If none qualifies → Out of stock ("Low stock (<50)" or "Low stock (combo
+parts)").
+6. Warehouse choice — DE. No unit split: Duisburg + Trossingen S + Trossingen K
+together; any stock → "Germany".
+7. Manual warehouse. The operator can set any line to F2&F3 / Unit 3 / Unit 4. A manual
+choice overrides rules 5 and 8 for that line; "Auto" returns it to the rules.
+8. £30 minimum per Amazon warehouse. Send Qty × Unit Cost per Amazon FC must be
+at least £30.00 (2 × £15 = £30 is kept). Below that the whole FC is cut from all units
+(auto-cut can be switched off; Keep / Cut can be set per FC).
+9. WH number. Shipped (not cut) Amazon warehouses are numbered A–Z across the
+whole PO file: WH 01, WH 02 … The same number is used on every screen, dropdown,
+file name, New Format and barcode label.
+10. Bulk PO. After rules 1–9, every unit's files are split per Amazon warehouse, or
+downloaded as one combined file. Inside a warehouse, lines are grouped by SKU. Bulk
+PO (UK) also has merged units "F2&F3 + Unit 3" and "F2&F3 + Unit 3 + Unit 4": the
+units' lines together, with the same warehouse-wise files (one warehouse, separate
+files, or one combined file).
+11. Counts must agree. A unit's line count = its Packlist = Transfer = New Format lines;
+Barcode labels = total Send Qty.
+Example (PO 5SXTWU4K): WCB1BM+RPR44WH, Expected 51, main WCB1BM. F2&F3
+holds only 39, but a container is arriving, so the operator keeps the line on F2&F3 and Send
+Qty stays 51 — the dashboard must not reduce it.
+Page 9 of 12
+
+========== PAGE 10 ==========
+Vendor Dashboard — Requirements for Developers
+8. Reports and output files
+All reports use Send Qty and the current filters. File names carry market, PO type, unit,
+WH number (Bulk) and date, e.g. Packlist_UK_Bulk_Unit3_WH01_BHX4_2026-11-04.csv .
+Report Format Columns / layout
+Packlist CSV Order ID (PO), Lineitem name (External
+ID), Lineitem SKU (Correct SKU),
+Lineitem quantity, Shipping address
+line1 ("BHX4 - Coventry"), Shipping
+address line2 ("West Midlands")
+Warehouse Transfer CSV PO, Vendor, Warehouse, External ID,
+Model Number, Quantity Requested,
+Correct
+Barcode labels PDF, A4 3 × 9 labels per page (60.5 × 27.1 mm),
+dashed cut lines. Each label: "WH 01 -
+06.11.2026" (date picked by user), EAN-
+13 barcode of External ID, number under
+it. One label per unit shipped, in Packlist
+order. Page number "1 / 25" bottom right
+New Format (picking HTML to print / save as Top: Line items, Total units, WH No's,
+sheet) PDF, A4 Start date, End date (Weekly = PO
+window, Bulk = current month;
+MM/DD/YYYY), unit name box. Table:
+WH No, Image, Lineitem SKU, Address 1,
+PO ID, Barcode, Quantity, Box No. WH
+No only on a warehouse's first row; red
+line between warehouses; Box No
+column 120 px wide; row height by
+quantity (1–7 normal, 8–12 four lines, 13–
+30 six, 31+ eight) so staff can write box
+splits
+Box Summary On screen + Excel / Screen: Lineitem SKU, Quantity, Box
+CSV size (editable). Download: Box size,
+Units only
+Page 10 of 12
+
+========== PAGE 11 ==========
+Vendor Dashboard — Requirements for Developers
+Report Format Columns / layout
+All 4 files ZIP Packlist, Transfer, Barcode, New Format
+for the unit; Bulk: one folder per
+warehouse ("WH01_BHX4")
+Table exports Excel / CSV Edit Line Sheet, Whole Mapping (with
+Box Size), Stock Check
+Examples of the expected look (attach to this document): the user's reference files New
+Format Unit 3 / Unit 5 PDFs, Barcode.pdf sample, Box Summary sheet screenshot, Packlist
+CSV sample.
+New Format images: use the Whole Mapping image; if the link fails, the Box Details image;
+then the Ledsone DB image.
+9. Non-functional requirements
+Shared data. Manual quantities, warehouse choices, Keep / Cut, mapping and box
+edits are stored centrally so every user sees the same state (today they live in each
+browser only).
+Live data. Stock and images load from the Ledsone database when a PO is uploaded,
+on market / PO-type change, and on a Refresh button; show the stock date on screen.
+Read-only access — the dashboard never writes stock.
+Performance. A PO of about 500 lines with a 6,000-row mapping must filter and
+switch tabs without noticeable delay.
+Printing. New Format and Barcode print correctly on A4 from Chrome.
+Access. Internal LEDSone staff only, behind a login.
+Light and dark theme.
+10. Acceptance criteria
+Uploading a PO shows every line exactly as in the file (same count, same values).
+Send Qty equals Expected Quantity unless the operator changes it.
+A line's unit count equals its Packlist, Transfer and New Format line counts; Barcode
+labels equal total Send Qty.
+Warehouse choice follows rule 5 (F2&F3 → Unit 3 → Unit 4, stock ≥ 50, combo parts
+present, WCB / CL / CNP skip Unit 4).
+Page 11 of 12
+
+========== PAGE 12 ==========
+Vendor Dashboard — Requirements for Developers
+A manual warehouse or quantity survives a page reload and is visible to another user.
+WH numbers are the same on the value check table, dropdowns, file names, New
+Format and labels, and skip cut warehouses.
+DE POs show one Germany unit and use the DE mapping.
+Bulk PO downloads one file per Amazon warehouse or one combined file.
+11. Open questions
+Add DE vendor sales and a product category column to the database?
+Name warehouse 33 as F2&F3 in inventory.warehouse
+Should DE be split across Duisburg / Trossingen S / Trossingen K with a priority?
+Store vendor PO lines and the vendor mapping in the database instead of uploads?
+Page 12 of 12

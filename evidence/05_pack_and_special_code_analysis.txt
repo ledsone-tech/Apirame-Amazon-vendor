@@ -1,0 +1,22 @@
+ALL distinct components in FULL mapping: 3033
+CL* prefixes (first 4 chars): ['CL2R', 'CL2T', 'CL3R', 'CL3T']
+CL components: 200 ; NOT matched by code regex (WCB|CL2R|CL2T|CL3R|CL3T|CNP): 0
+  missed sample: []
+WCB components: 99 ; CNP components: 10
+pack suffixes across FULL mapping: {'10PK': 2, '122PK': 5, '12PK': 3, '13PK': 3, '1442PK': 1, '182PK': 1, '1PK': 1, '22102PK': 1, '22122PK': 2, '22123PK': 1, '22125PK': 1, '22126PK': 1, '22152PK': 1, '22153PK': 1, '22156PK': 1, '22182PK': 1, '22183PK': 2, '22186PK': 1, '22202PK': 1, '22252PK': 2, '2232PK': 1, '2233PK': 1, '2235PK': 1, '2236PK': 1, '2242PK': 1, '2243PK': 4, '2244PK': 1, '2245PK': 1, '2246PK': 3, '2252PK': 1, '2253PK': 1, '2255PK': 1, '2256PK': 3, '2272PK': 2, '2273PK': 1, '2275PK': 1, '2276PK': 1, '2282PK': 2, '2283PK': 3, '2284PK': 1, '2285PK': 1, '2286PK': 2, '2292PK': 1, '2295PK': 1, '22PK': 4, '23PK': 3, '242PK': 1, '27122PK': 1, '27123PK': 2, '27125PK': 1, '27126PK': 1, '27152PK': 1, '27153PK': 2, '27155PK': 1, '27156PK': 2, '27182PK': 2, '27183PK': 2, '27186PK': 2, '27252PK': 1, '27253PK': 1, '27255PK': 1, '27256PK': 1, '272PK': 2, '273PK': 1, '2742PK': 13, '2743PK': 9, '2744PK': 1, '2745PK': 6, '2746PK': 9, '2752PK': 1, '2753PK': 1, '2756PK': 2, '2766PK': 1, '2772PK': 1, '2773PK': 1, '2776PK': 2, '277PK': 1, '2782PK': 3, '2783PK': 2, '2784PK': 1, '2785PK': 3, '2786PK': 3, '2PK': 465, '32PK': 3, '33PK': 2, '362PK': 2, '3PK': 297, '402PK': 1, '42PK': 1, '43PK': 1, '482PK': 1, '4PK': 17, '502PK': 1, '52PK': 3, '53PK': 1, '55PK': 1, '5PK': 131, '67153PK': 1, '6PK': 47, '72PK': 2, '7PK': 7, '8PK': 1, '92PK': 1, '953PK': 1, '954PK': 1, '9PK': 5, 'APK': 135}
+multi-digit packs (e.g. 10PK) that the code's single-char regex MIS-parses: 182 ['12IP67120OL22PK', '12IP67153PK', 'CBSF953PK', 'CBSF954PK', 'CCBC122PK', 'CCBC242PK', 'CCBC362PK', 'CCBC52PK', 'CCBC72PK', 'CCBC92PK', 'CCBKNWE122PK', 'CCBKNWE362PK', 'CCBKNWE402PK', 'CCBKNWE482PK', 'CCBKNWE502PK']
+   12IP67120OL22PK -> base='12IP67120OL2' n_char='2'
+   12IP67153PK -> base='12IP6715' n_char='3'
+   CBSF953PK -> base='CBSF95' n_char='3'
+   CBSF954PK -> base='CBSF95' n_char='4'
+   CCBC122PK -> base='CCBC12' n_char='2'
+Components ending in literal '10PK' or '0PK' (pack size parses to 0):
+   STCD4845SL10PK           -> base=STCD4845SL1          n=pkN('0')=0   example ASIN=B0FFSWPT7S
+   STRF50IYE10PK            -> base=STRF50IYE1           n=pkN('0')=0   example ASIN=B0DBHG5419
+total: 2
+
+Components where NO pack suffix is detected but name contains 'PK':
+   20 e.g. ['CO1210ACLCPK', 'CO232AGYDPK', 'CO232AGYEPK', 'CO332AGYDPK', 'CO532AGYDPK', 'LHC5E27WH5PK_PH', 'MBCO3046CLNPK', 'PCBM20PCBMCPK', 'STCD4845SLGPK', 'STNT303WHGPK']
+
+APK components: 135
+1PK components: ['STMT4845WH1PK']

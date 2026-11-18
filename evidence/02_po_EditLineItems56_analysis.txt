@@ -1,0 +1,26 @@
+
+################ EditLineItems (56).csv  [user-supplied file] ################
+PO lines (data rows): 13
+Unique POs: 2 -> {'8T96R48H': 9, '1KER6YCX': 4}
+Unique Amazon FCs: 2
+   POZ1 - Sady                              4 lines
+   WRO5 - Okmiany, Dolnoslaskie voivodeship 9 lines
+Unique ASINs: 9 (dupe ASINs: {'B0C5CS3J1H': 2, 'B0B6J9CNM4': 2, 'B09GKQWSF5': 2, 'B093H9DJK7': 2})
+KEY PO+ASIN                    distinct=13   collisions=0 
+KEY PO+ASIN+Warehouse          distinct=13   collisions=0 
+KEY PO+ASIN+WH+WindowStart     distinct=13   collisions=0 
+KEY FULL ROW                   distinct=13   collisions=0 
+Total Quantity Requested: 53 | Total Expected Quantity: 53 | PO value (Exp x UnitCost): 512.16
+Expected Quantity == 0 lines: 0
+Expected != Requested lines: 0
+Currency codes: {'EUR': 13}
+Window Type: {'Delivery Window (Prepaid)': 13}
+Availability: {'Accepted: In stock': 13}
+Vendor: {'8R7H1': 13}
+Combo lines (Model Number has '+'): 9
+Empty by column:
+Per-FC value (Expected x Unit Cost) vs 30:
+   POZ1 - Sady                                243.18  keep
+   WRO5 - Okmiany, Dolnoslaskie voivodeship   268.98  keep
+External ID not 12-14 digits: 0 []
+External Id Type: {'EAN': 13}

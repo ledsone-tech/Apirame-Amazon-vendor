@@ -1,0 +1,10 @@
+MAPPING header: ['ASIN', 'Channel', 'Listings SKU', 'Correct SKU', 'EAN', 'Image Url', 'FBM Price', 'Vendor Price']
+mapping rows=5750 ; distinct ASIN->CorrectSKU = 5360
+PO unique ASINs=297 ; NOT in mapping=0 []
+PO lines whose ASIN is not in mapping: 0 of 517
+component+base SKUs: 328 total, 328 pass needSkus() filter, 0 DROPPED by filter
+DROPPED (contain space/other chars): []
+mapped ASINs whose Correct SKU is a combo: 140
+pack suffixes seen: ['2PK', '3PK', '5PK', '6PK', 'APK']
+WCB/CL/CNP-prefixed components: 65 -> ['CL2RBM', 'CL2RBM5PK', 'CL2RGY', 'CL2RGY5PK', 'CL2TBM', 'CL2TBM5PK', 'CL2TBMAPK', 'CL2TCR', 'CL2TCR5PK', 'CL2TGD', 'CL2TGD5PK', 'CL2TGL', 'CL2TGL5PK', 'CL3RBD', 'CL3RBD5PK', 'CL3RBM', 'CL3RBM5PK', 'CL3RBR', 'CL3RBR5PK', 'CL3RBW', 'CL3RBW5PK', 'CL3RGL', 'CL3RGL5PK', 'CL3RHE', 'CL3RHE5PK']
+wrote 328 SKUs

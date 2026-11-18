@@ -1,0 +1,18 @@
+import { readFileSync } from "node:fs";
+import Papa from "papaparse";
+const csvPath = process.argv[2];
+const txt = readFileSync(csvPath, "utf8").replace(/^﻿/, "");
+const parsed = Papa.parse(txt, { skipEmptyLines: true });
+const rows = parsed.data;
+const hdr = rows[0].map((h) => h.replace(/^﻿/, "").trim());
+const data = rows.slice(1).filter((r) => r.length > 1 || r[0]);
+const ix = Object.fromEntries(hdr.map((h, i) => [h, i]));
+const g = (r, n) => String(r[ix[n]] ?? "").trim();
+console.log("FILE               :", csvPath.split(/[\/]/).pop());
+console.log("papaparse errors   :", parsed.errors.length, JSON.stringify(parsed.errors.slice(0, 3)));
+console.log("header columns     :", hdr.length);
+console.log("DATA LINES         :", data.length);
+console.log("UNIQUE POs         :", new Set(data.map((r) => g(r, "PO"))).size);
+console.log("UNIQUE Amazon FCs  :", new Set(data.map((r) => g(r, "Warehouse"))).size);
+console.log("UNIQUE ASINs       :", new Set(data.map((r) => g(r, "ASIN"))).size);
+console.log("currencies         :", [...new Set(data.map((r) => g(r, "Currency code")))].join(","));
