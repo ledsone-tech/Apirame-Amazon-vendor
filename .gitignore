@@ -1,5 +1,61 @@
+# ---------------------------------------------------------------------------
+# Dependencies and tooling output
+# ---------------------------------------------------------------------------
 node_modules/
 coverage/
+.vite/
+*.tsbuildinfo
+
+# ---------------------------------------------------------------------------
+# Build output — regenerate with `npm run build`
+# ---------------------------------------------------------------------------
+app/dist/
+dist/
+build/
+
+# ---------------------------------------------------------------------------
+# Credentials and environment. NOTHING here may ever be committed.
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+*credential*
+*secret*
+.npmrc
+.netrc
+
+# ---------------------------------------------------------------------------
+# REAL COMPANY DATA — never committed.
+#
+# These hold live vendor pricing, purchase-order volumes and warehouse stock
+# levels. They are generated locally from authorised sources:
+#
+#   npm run seed                      -> PO, mapping and box sheets
+#   node tools/import-stock.mjs ...   -> stock, queried read-only from Ledsone
+#
+# See app/public/seed/README.md. The app degrades gracefully without them:
+# operators simply upload their own files.
+# ---------------------------------------------------------------------------
+app/public/seed/*.json
 tests/fixtures/*.json
 tests/fixtures/*.csv
+
+# Local stock extracts and scratch exports
+*stock*.txt
+*_skus.txt
+*.local.json
+
+# ---------------------------------------------------------------------------
+# Editor / OS noise
+# ---------------------------------------------------------------------------
 *.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
