@@ -216,11 +216,11 @@ export function WholeMapping() {
             />
           ) : (
             <span>
-              <strong>{r.correctSku || <em className="st-none">not mapped</em>}</strong>
-              {r.isEdited && <span className="chip" style={{ marginLeft: 6 }}>edited</span>}
+              <strong>{r.correctSku || <em className="miss">not mapped</em>}</strong>
+              {r.isEdited && <span className="edtag" style={{ marginLeft: 6 }}>edited</span>}
               <button
-                className="btn"
-                style={{ marginLeft: 6, padding: "1px 7px" }}
+                className="edb"
+                style={{ marginLeft: 6 }}
                 title="Edit Correct SKU / EAN / Image / Box size"
                 onClick={() => setEditing(r.asin)}
               >
@@ -228,8 +228,8 @@ export function WholeMapping() {
               </button>
               {r.isEdited && (
                 <button
-                  className="btn"
-                  style={{ marginLeft: 4, padding: "1px 7px" }}
+                  className="edu"
+                  style={{ marginLeft: 4 }}
                   title="Undo this correction"
                   onClick={() => void store.setMappingOverride(r.asin, null)}
                 >
@@ -246,9 +246,9 @@ export function WholeMapping() {
         sortValue: (r) => r.boxSize,
         render: (r) =>
           r.boxSize ? (
-            <span className="chip">{r.boxSize}</span>
+            <span className="boxtag">{r.boxSize}</span>
           ) : (
-            <em className="st-low">Missing</em>
+            <em className="miss">Missing</em>
           ),
       },
     ],
@@ -257,7 +257,7 @@ export function WholeMapping() {
 
   if (!state.mappingSheet) {
     return (
-      <div className="card empty">
+      <div className="empty">
         <p style={{ fontSize: 15, fontWeight: 600 }}>No mapping sheet loaded for {state.market}.</p>
         <p>Upload the Whole Mapping export (ASIN, Channel, Listings SKU, Correct SKU, EAN, Image Url…).</p>
         <label className="drop" style={{ marginTop: 12 }}>
@@ -288,9 +288,9 @@ export function WholeMapping() {
           }}
           style={{ minWidth: 300 }}
         />
-        <button className="btn btn-primary" onClick={runSearch}>Search</button>
+        <button className="dlb" onClick={runSearch}>Search</button>
         <button
-          className="btn"
+          className="btn-clear"
           onClick={() => {
             setQueryText("");
             setApplied("");
@@ -342,7 +342,8 @@ export function WholeMapping() {
           />
         </label>
         <button
-          className="btn"
+          className="dlb"
+          data-f="csv"
           style={{ marginLeft: "auto" }}
           onClick={() =>
             downloadCsv(
@@ -369,7 +370,7 @@ export function WholeMapping() {
         <div className="banner banner-warn">
           <strong>{missingAsins.length} PO ASIN(s) have no Correct SKU.</strong> Those lines
           cannot be routed or shipped. Use the{" "}
-          <button className="btn" style={{ padding: "1px 8px" }} onClick={() => setQuick("missing")}>
+          <button className="edb" onClick={() => setQuick("missing")}>
             PO ASINs not in mapping
           </button>{" "}
           filter to fix them.
@@ -377,7 +378,7 @@ export function WholeMapping() {
       )}
 
       {quick === "missing" && missingAsins.length > 0 && (
-        <details className="box" open>
+        <details className="fcbox" open>
           <summary>Add a Correct SKU for a PO ASIN that is not in the mapping</summary>
           <AddMapping
             asins={missingAsins}
@@ -389,7 +390,7 @@ export function WholeMapping() {
         </details>
       )}
 
-      <p className="muted" style={{ margin: "0 0 8px" }}>
+      <p className="count">
         Showing <strong>{filtered.length.toLocaleString()}</strong> of {rows.length.toLocaleString()}{" "}
         mapping rows
         {state.boxSheet ? ` · box details ${state.boxSheet.rows.length} rows` : " · no box details loaded"}
@@ -425,12 +426,12 @@ function EditRow({
 
   return (
     <span style={{ display: "inline-flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
-      <input value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Correct SKU" style={{ width: 230 }} />
-      <input value={ean} onChange={(e) => setEan(e.target.value)} placeholder="EAN" style={{ width: 130 }} />
-      <input value={img} onChange={(e) => setImg(e.target.value)} placeholder="Image Url" style={{ width: 190 }} />
-      <input value={box} onChange={(e) => setBox(e.target.value)} placeholder="Box size" style={{ width: 130 }} />
+      <input className="edin" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Correct SKU" style={{ width: 230 }} />
+      <input className="edin" value={ean} onChange={(e) => setEan(e.target.value)} placeholder="EAN" style={{ width: 130 }} />
+      <input className="edin" value={img} onChange={(e) => setImg(e.target.value)} placeholder="Image Url" style={{ width: 190 }} />
+      <input className="edin" value={box} onChange={(e) => setBox(e.target.value)} placeholder="Box size" style={{ width: 130 }} />
       <button
-        className="btn btn-primary"
+        className="dlb"
         onClick={async () => {
           await onSave({ correctSku: sku.trim(), ean: ean.trim(), imageUrl: img.trim() });
           const target = sku.trim() || row.correctSku;
@@ -441,7 +442,7 @@ function EditRow({
       >
         Save
       </button>
-      <button className="btn" onClick={onCancel}>Cancel</button>
+      <button className="btn-clear" onClick={onCancel}>Cancel</button>
     </span>
   );
 }
@@ -459,7 +460,7 @@ function AddMapping({
   const [img, setImg] = useState("");
 
   return (
-    <div className="filters" style={{ marginTop: 10 }}>
+    <div className="fcctl">
       <select value={asin} onChange={(e) => setAsin(e.target.value)}>
         {asins.map((a) => (
           <option key={a} value={a}>{a}</option>
@@ -478,7 +479,7 @@ function AddMapping({
         style={{ minWidth: 220 }}
       />
       <button
-        className="btn btn-primary"
+        className="dlb"
         disabled={!asin || !sku.trim()}
         onClick={async () => {
           await onAdd(asin, sku.trim(), img.trim());

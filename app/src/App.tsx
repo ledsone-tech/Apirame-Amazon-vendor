@@ -12,7 +12,16 @@ type Tab = "edit" | "map" | "stock";
 export function App() {
   const store = useStore();
   const { state } = store;
-  const [tab, setTab] = useState<Tab>("edit");
+  // The tab lives in the URL hash so a screen can be linked or bookmarked
+  // (#edit / #map / #stock), and so a reload keeps the operator where they were.
+  const [tab, setTab] = useState<Tab>(() => {
+    const h = window.location.hash.replace("#", "");
+    return h === "map" || h === "stock" || h === "edit" ? h : "edit";
+  });
+  const selectTab = (t: Tab) => {
+    setTab(t);
+    if (window.location.hash !== `#${t}`) window.history.replaceState(null, "", `#${t}`);
+  };
   const [busy, setBusy] = useState(false);
 
   // Theme: Light / Dark / Auto, applied as data-theme on <html>.
@@ -143,13 +152,13 @@ export function App() {
         )}
 
         <nav className="tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "edit"} onClick={() => setTab("edit")}>
+          <button role="tab" aria-selected={tab === "edit"} onClick={() => selectTab("edit")}>
             Edit Line Sheet
           </button>
-          <button role="tab" aria-selected={tab === "map"} onClick={() => setTab("map")}>
+          <button role="tab" aria-selected={tab === "map"} onClick={() => selectTab("map")}>
             Whole Mapping ({state.market})
           </button>
-          <button role="tab" aria-selected={tab === "stock"} onClick={() => setTab("stock")}>
+          <button role="tab" aria-selected={tab === "stock"} onClick={() => selectTab("stock")}>
             Stock Check ({state.market})
           </button>
         </nav>

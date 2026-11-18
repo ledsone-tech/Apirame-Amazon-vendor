@@ -195,7 +195,7 @@ export function StockCheck() {
           r.correctSku ? (
             <strong>{r.correctSku}</strong>
           ) : (
-            <em className="st-none">Not in mapping</em>
+            <em className="miss">Not in mapping</em>
           ),
         sortValue: (r) => r.correctSku,
       },
@@ -237,6 +237,7 @@ export function StockCheck() {
           return (
             <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
               <select
+                className={manual ? "whsel manual" : "whsel"}
                 value={manual ?? "auto"}
                 disabled={!r.isMapped}
                 onChange={(e) => {
@@ -267,6 +268,7 @@ export function StockCheck() {
           return (
             <span style={{ display: "inline-flex", gap: 5, alignItems: "center" }}>
               <input
+                className={r.isManualQty ? "sqin man" : "sqin"}
                 type="number"
                 min={0}
                 value={manual ?? r.sendQty}
@@ -282,8 +284,7 @@ export function StockCheck() {
               />
               {r.isManualQty && (
                 <button
-                  className="btn"
-                  style={{ padding: "1px 6px" }}
+                  className="edu"
                   title="Reset to Expected Quantity"
                   onClick={() =>
                     void store.setLineDecision(r.identity, {
@@ -306,7 +307,7 @@ export function StockCheck() {
 
   if (!batch) {
     return (
-      <div className="card empty">
+      <div className="empty">
         <p style={{ fontSize: 15, fontWeight: 600 }}>Stock Check needs a PO and a mapping sheet.</p>
         <p>
           {!state.batchMeta ? "Upload a PO file. " : ""}
@@ -324,7 +325,7 @@ export function StockCheck() {
       <StockLoader />
 
       {/* Row 1 — units, Box Summary, Out of stock */}
-      <nav className="subnav" role="tablist" aria-label="Unit">
+      <nav className="subnav units" role="tablist" aria-label="Unit">
         {[...units, ...mergedUnits].map((u) => (
           <button
             key={u}
@@ -336,21 +337,21 @@ export function StockCheck() {
               setReport(null);
             }}
           >
-            {u} <b className="chip">{unitCounts[u]?.lines ?? 0}</b>
+            {u} <b>{unitCounts[u]?.lines ?? 0}</b>
           </button>
         ))}
         <span className="navsep" aria-hidden="true" />
-        <button role="tab" aria-selected={view === "box"} onClick={() => setView("box")}>
+        <button className="st-pl" role="tab" aria-selected={view === "box"} onClick={() => setView("box")}>
           Box Summary
         </button>
-        <button role="tab" aria-selected={view === "out"} onClick={() => setView("out")}>
-          Out of stock <b className="chip">{outOfStockLines.length}</b>
+        <button className="st-no" role="tab" aria-selected={view === "out"} onClick={() => setView("out")}>
+          Out of stock <b>{outOfStockLines.length}</b>
         </button>
       </nav>
 
       {/* Row 2 — the four reports for the chosen unit */}
       {view === "lines" && (
-        <nav className="subnav" role="tablist" aria-label="Report">
+        <nav className="subnav views" role="tablist" aria-label="Report">
           {(
             [
               ["packlist", "Packlist"],
@@ -366,7 +367,7 @@ export function StockCheck() {
               onClick={() => setReport(report === v ? null : v)}
             >
               {label}{" "}
-              <b className="chip">
+              <b>
                 {v === "barcode" ? (unitCounts[unit]?.units ?? 0) : (unitCounts[unit]?.lines ?? 0)}
               </b>
             </button>
@@ -411,7 +412,7 @@ export function StockCheck() {
             </button>
           ))}
         </div>
-        <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+        <label className="mosc">
           <input
             type="checkbox"
             checked={state.settings.stockLimitEnabled}
@@ -438,14 +439,14 @@ export function StockCheck() {
       {/* report action bar */}
       {view === "lines" && ctx && (
         <section className="filters">
-          <button className="btn btn-primary" onClick={() => store.notify(`Packlist: ${downloadPacklist(ctx)} lines`)}>
+          <button className="dlb" onClick={() => store.notify(`Packlist: ${downloadPacklist(ctx)} lines`)}>
             Packlist CSV
           </button>
-          <button className="btn" onClick={() => store.notify(`Transfer: ${downloadTransfer(ctx)} lines`)}>
+          <button className="dlb" data-f="csv" onClick={() => store.notify(`Transfer: ${downloadTransfer(ctx)} lines`)}>
             Transfer CSV
           </button>
           <button
-            className="btn"
+            className="dlb"
             disabled={pdfBusy}
             onClick={async () => {
               setPdfBusy(true);
@@ -461,11 +462,12 @@ export function StockCheck() {
           >
             {pdfBusy ? "Building PDF…" : "Barcode PDF"}
           </button>
-          <button className="btn" onClick={() => store.notify(`New Format: ${downloadNewFormat(ctx)} lines`)}>
+          <button className="dlb" data-f="csv" onClick={() => store.notify(`New Format: ${downloadNewFormat(ctx)} lines`)}>
             New Format HTML
           </button>
           <button
-            className="btn"
+            className="dlb"
+            data-f="csv"
             onClick={() => {
               if (!printNewFormat(ctx)) store.fail("The print window was blocked by the browser.");
             }}
@@ -473,7 +475,7 @@ export function StockCheck() {
             Print New Format
           </button>
           <button
-            className="btn"
+            className="dlb"
             disabled={zipBusy}
             onClick={async () => {
               setZipBusy(true);
@@ -492,17 +494,17 @@ export function StockCheck() {
           >
             {zipBusy ? "Building ZIP…" : "All 4 files (ZIP)"}
           </button>
-          <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+          <label className="mosc">
             Label date
             <input type="date" value={bcDate} onChange={(e) => setBcDate(e.target.value)} />
           </label>
-          <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+          <label className="mosc">
             NF dates
             <input type="date" value={effStart} onChange={(e) => setNfStart(e.target.value)} />
             <input type="date" value={effEnd} onChange={(e) => setNfEnd(e.target.value)} />
           </label>
           {state.poType === "Bulk" && (
-            <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+            <label className="mosc">
               <input
                 type="checkbox"
                 checked={splitByFc}
@@ -518,7 +520,7 @@ export function StockCheck() {
       {view === "box" && box ? (
         <>
           <section className="filters">
-            <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+            <label className="mosc">
               <input
                 type="checkbox"
                 checked={boxAllUnits}
@@ -532,14 +534,15 @@ export function StockCheck() {
               {box.bySku.filter((o) => !o.boxSize).length} without a box size
             </span>
             <button
-              className="btn"
+              className="dlb"
+              data-f="csv"
               style={{ marginLeft: "auto" }}
               onClick={() => ctx && store.notify(`Box Summary: ${downloadBoxSummary(ctx)} box sizes`)}
             >
               Download CSV (Box size, Units)
             </button>
             <button
-              className="btn"
+              className="dlb"
               onClick={() => {
                 void downloadXlsx(
                   `Box_Summary_${state.market}_${state.poType}_${isoDate()}.xlsx`,
@@ -556,7 +559,7 @@ export function StockCheck() {
             Box Summary is grouped by <strong>Correct SKU</strong>, so its row count is expected to
             differ from the Packlist's line count. The unit totals still reconcile.
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+          <div className="bsgrid">
             <div>
               <h3 style={{ fontSize: 13, margin: "0 0 6px" }}>Per SKU</h3>
               <DataTable
@@ -567,7 +570,7 @@ export function StockCheck() {
                   {
                     key: "box",
                     header: "Box size",
-                    render: (o) => (o.boxSize ? <span className="chip">{o.boxSize}</span> : <em className="st-low">Missing</em>),
+                    render: (o) => (o.boxSize ? <span className="boxtag">{o.boxSize}</span> : <em className="miss">Missing</em>),
                     sortValue: (o) => o.boxSize,
                   },
                 ]}
@@ -592,7 +595,7 @@ export function StockCheck() {
         </>
       ) : (
         <>
-          <p className="muted" style={{ margin: "0 0 8px" }}>
+          <p className="count">
             {view === "out" ? (
               <>
                 <strong>{tableRows.length.toLocaleString()}</strong> line(s) not currently shipping.
@@ -619,7 +622,8 @@ export function StockCheck() {
           />
           <section className="filters" style={{ marginTop: 10 }}>
             <button
-              className="btn"
+              className="dlb"
+              data-f="csv"
               onClick={() =>
                 downloadCsv(
                   `Stock_Check_${state.market}_${state.poType}_${isoDate()}.csv`,
@@ -657,14 +661,17 @@ export function StockCheck() {
 
 function StatusLabel({ line }: { readonly line: ResolvedLine }) {
   const s = String(line.assignment);
-  if (!line.isMapped) return <span className="st-none">no SKU</span>;
-  const cls = s.startsWith("Cut")
-    ? "st-cut"
-    : s.startsWith("Low stock")
-      ? "st-low"
-      : s.startsWith("No stock") || s === "Stock not loaded"
-        ? "st-none"
-        : "st-unit";
+  if (!line.isMapped) return <span className="miss">no SKU</span>;
+  // Mirrors the original's colour scheme: F2&F3 teal, Unit 3 blue, Unit 4 amber,
+  // and every out-of-stock / cut status red.
+  const cls =
+    s === "F2&F3" || s === "Germany"
+      ? "wh wh-f2f3"
+      : s === "Unit 3"
+        ? "wh wh-unit3"
+        : s === "Unit 4"
+          ? "wh wh-unit4"
+          : "wh wh-out";
   return (
     <span className={cls} title={line.isManualWarehouse ? "Manual choice" : "Rule-based"}>
       {s}

@@ -91,7 +91,7 @@ export function DataTable<T>({
     }
   };
 
-  if (!sorted.length) return <div className="card empty">{emptyMessage}</div>;
+  if (!sorted.length) return <div className="empty">{emptyMessage}</div>;
 
   return (
     <div className="tbl-wrap" ref={scrollRef} style={{ maxHeight }}>
@@ -109,7 +109,7 @@ export function DataTable<T>({
                 title={c.sortValue ? "Click to sort" : undefined}
               >
                 {c.header}
-                {sortKey === c.key ? (sortDir === 1 ? " ▲" : " ▼") : ""}
+                {sortKey === c.key ? <span className="dir">{sortDir === 1 ? " ▲" : " ▼"}</span> : null}
               </th>
             ))}
           </tr>
@@ -164,11 +164,11 @@ export function ColumnPicker({
   readonly onToggle: (key: string) => void;
 }) {
   return (
-    <details className="box" style={{ display: "inline-block", marginBottom: 0, padding: "4px 10px" }}>
+    <details className="cols">
       <summary>Columns ({columns.length - hidden.size}/{columns.length})</summary>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 10, padding: "8px 0", maxWidth: 680 }}>
+      <div>
         {columns.map((c) => (
-          <label key={c.key} style={{ display: "inline-flex", gap: 5, alignItems: "center" }}>
+          <label key={c.key}>
             <input
               type="checkbox"
               checked={!hidden.has(c.key)}

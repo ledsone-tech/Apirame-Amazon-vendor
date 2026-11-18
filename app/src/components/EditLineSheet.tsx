@@ -79,7 +79,7 @@ export function EditLineSheet() {
 
   if (!state.batchMeta) {
     return (
-      <div className="card empty">
+      <div className="empty">
         <p style={{ fontSize: 15, fontWeight: 600 }}>No PO loaded for {state.market} {state.poType}.</p>
         <p>Use <strong>Upload PO file</strong> in the header to load an Amazon Vendor Central
         “Edit Line Items” export (CSV or XLSX).</p>
@@ -93,13 +93,13 @@ export function EditLineSheet() {
     <>
       {summary && (
         <section className="stats">
-          <div className="card stat"><b>{summary.lines.toLocaleString()}</b><span>PO LINES</span></div>
-          <div className="card stat"><b>{summary.pos}</b><span>POs</span></div>
-          <div className="card stat"><b>{summary.amazonFcs}</b><span>AMAZON FCs</span></div>
-          <div className="card stat"><b>{summary.uniqueAsins}</b><span>UNIQUE ASINs</span></div>
-          <div className="card stat"><b>{summary.comboLines}</b><span>COMBO LINES</span></div>
-          <div className="card stat"><b>{summary.totalExpectedQuantity.toLocaleString()}</b><span>UNITS</span></div>
-          <div className="card stat">
+          <div className="stat"><b>{summary.lines.toLocaleString()}</b><span>PO LINES</span></div>
+          <div className="stat"><b>{summary.pos}</b><span>POs</span></div>
+          <div className="stat"><b>{summary.amazonFcs}</b><span>AMAZON FCs</span></div>
+          <div className="stat"><b>{summary.uniqueAsins}</b><span>UNIQUE ASINs</span></div>
+          <div className="stat"><b>{summary.comboLines}</b><span>COMBO LINES</span></div>
+          <div className="stat"><b>{summary.totalExpectedQuantity.toLocaleString()}</b><span>UNITS</span></div>
+          <div className="stat">
             <b>{summary.poValue.toLocaleString(undefined, { minimumFractionDigits: 2 })}</b>
             <span>PO VALUE ({summary.currencies.join("/") || "—"})</span>
           </div>
@@ -107,7 +107,7 @@ export function EditLineSheet() {
       )}
 
       {/* Warehouse value check — PDF rule 8 */}
-      <details className="box" open>
+      <details className="fcbox" open>
         <summary>
           Warehouse value check{" "}
           <span className="muted">
@@ -125,8 +125,8 @@ export function EditLineSheet() {
           </div>
         )}
 
-        <div className="filters" style={{ marginTop: 10 }}>
-          <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+        <div className="fcctl">
+          <label className="mosc">
             Minimum
             <input
               type="number"
@@ -141,7 +141,7 @@ export function EditLineSheet() {
               }
             />
           </label>
-          <label style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+          <label className="mosc">
             <input
               type="checkbox"
               checked={state.settings.fcAutoCut}
@@ -151,7 +151,7 @@ export function EditLineSheet() {
           </label>
           {Object.keys(state.fcDecisions).length > 0 && (
             <button
-              className="btn"
+              className="btn-clear"
               onClick={() => {
                 for (const fc of Object.keys(state.fcDecisions)) void store.setFcDecision(fc, null);
               }}
@@ -166,7 +166,7 @@ export function EditLineSheet() {
             <table className="dt">
               <thead>
                 <tr>
-                  <th>WH No</th>
+                  <th className="whn">WH No</th>
                   <th>Amazon warehouse</th>
                   <th>Lines</th>
                   <th>Send / Expected units</th>
@@ -180,14 +180,14 @@ export function EditLineSheet() {
                   const n = whNumbers[code];
                   const override = state.fcDecisions[code];
                   return (
-                    <tr key={f.fc}>
-                      <td className="mono">{n !== undefined ? `WH ${formatWhNumber(n)}` : "—"}</td>
+                    <tr key={f.fc} className={f.cut ? "fccut" : undefined}>
+                      <td className="whn">{n !== undefined ? `WH ${formatWhNumber(n)}` : "—"}</td>
                       <td>{f.fc}</td>
                       <td className="num">{f.lines}</td>
                       <td className="num">
                         {f.sendUnits.toLocaleString()} / {f.expectedUnits.toLocaleString()}
                       </td>
-                      <td className={`num ${f.belowMinimum ? "st-low" : ""}`}>
+                      <td className={f.belowMinimum ? "num lowv" : "num"}>
                         {f.value.toLocaleString(undefined, { minimumFractionDigits: 2 })} {f.currency}
                       </td>
                       <td>
@@ -204,7 +204,7 @@ export function EditLineSheet() {
                           <option value="keep">Keep</option>
                           <option value="cut">Cut</option>
                         </select>
-                        {f.cut && <span className="st-cut" style={{ marginLeft: 8 }}>CUT</span>}
+                        {f.cut && <span className="wh-out" style={{ marginLeft: 8 }}>CUT</span>}
                       </td>
                     </tr>
                   );
@@ -263,7 +263,7 @@ export function EditLineSheet() {
           }
         />
         <button
-          className="btn"
+          className="btn-clear"
           onClick={() => {
             setQ("");
             setPoFilter("");
@@ -275,7 +275,7 @@ export function EditLineSheet() {
         </button>
         <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
           <button
-            className="btn"
+            className="dlb"
             onClick={() => {
               void downloadXlsx(
                 `Edit_Line_Sheet_${state.market}_${state.poType}_${isoDate()}.xlsx`,
@@ -288,7 +288,8 @@ export function EditLineSheet() {
             Download Excel
           </button>
           <button
-            className="btn"
+            className="dlb"
+            data-f="csv"
             onClick={() =>
               downloadCsv(
                 `Edit_Line_Sheet_${state.market}_${state.poType}_${isoDate()}.csv`,
@@ -302,7 +303,7 @@ export function EditLineSheet() {
         </span>
       </section>
 
-      <p className="muted" style={{ margin: "0 0 8px" }}>
+      <p className="count">
         Showing <strong>{filtered.length.toLocaleString()}</strong> of{" "}
         {displayLines.length.toLocaleString()} lines — exactly as uploaded, sorted by Amazon
         warehouse A–Z. Exports download what the filters show.

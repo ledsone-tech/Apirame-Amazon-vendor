@@ -136,27 +136,27 @@ export function StockLoader() {
   };
 
   return (
-    <details className="box" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="fcbox" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
         Stock{" "}
         {state.stock ? (
-          <span className={state.stock.isLive ? "st-unit" : "st-low"}>
+          <span className={state.stock.isLive ? "wh wh-f2f3" : "wh wh-unit4"}>
             {state.stock.isLive ? "live" : "snapshot"} — {state.stock.at} ·{" "}
             {Object.keys(state.stock.table).length} SKUs
           </span>
         ) : (
-          <span className="st-none">not loaded — every line will read “Stock not loaded”</span>
+          <span className="wh wh-out">not loaded — every line will read “Stock not loaded”</span>
         )}
       </summary>
 
       <div style={{ paddingTop: 10, display: "grid", gap: 10 }}>
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="count" style={{ margin: 0 }}>
           This PO needs stock for <strong>{neededSkus.ok.length}</strong> component SKUs
           (warehouse ids {slots.filter((n) => n > 0).join(", ")} for {state.market}).
           {neededSkus.rejected.length > 0 && (
             <>
               {" "}
-              <span className="st-low">
+              <span className="miss">
                 {neededSkus.rejected.length} SKU(s) contain characters that cannot be queried safely
                 and are excluded: {neededSkus.rejected.slice(0, 5).join(", ")}
               </span>
@@ -164,8 +164,8 @@ export function StockLoader() {
           )}
         </p>
 
-        <div className="filters" style={{ margin: 0 }}>
-          <button className="btn btn-primary" disabled={busy} onClick={() => void refreshFromServer()}>
+        <div className="fcctl">
+          <button className="dlb" disabled={busy} onClick={() => void refreshFromServer()}>
             {busy ? "Refreshing…" : "Refresh from server (live)"}
           </button>
           <label className="drop">
@@ -187,7 +187,7 @@ export function StockLoader() {
             />
           </label>
           {state.stock && (
-            <button className="btn" onClick={() => store.setStock(null)}>
+            <button className="btn-clear" onClick={() => store.setStock(null)}>
               Clear stock
             </button>
           )}
@@ -217,7 +217,7 @@ export function StockLoader() {
             placeholder={`LSMS320GY, 1681, 4957, 0, 0`}
           />
           <div>
-            <button className="btn" disabled={!pasted.trim()} onClick={importPasted}>
+            <button className="dlb" data-f="csv" disabled={!pasted.trim()} onClick={importPasted}>
               Import pasted stock
             </button>
           </div>
