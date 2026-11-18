@@ -162,6 +162,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (hydratedFor.current === key) return;
     hydratedFor.current = key;
     let cancelled = false;
+    // React StrictMode mounts, unmounts and remounts in development. The guard above
+    // would make the second mount bail out while the first mount's async hydration
+    // had already been cancelled, leaving the app on "Loading..." forever. Releasing
+    // the guard on cleanup lets the remount redo the work.
+    let completed = false;
     (async () => {
       try {
         const [batch, mappingSheet, boxSheet, mappingOverrides, boxOverrides, settings] =
@@ -173,38 +178,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             adapter.getBoxOverrides(state.market),
             adapter.getSettings(),
           ]);
-        // First run for this market + PO type: load the sample data the original
-        // dashboard shipped with, so the app opens with something on screen rather
-        // than an empty state. An operator's own upload is never overwritten.
-        let seededStock: StockSnapshot | null = null;
-        let effBatch = batch;
-        let effMapping = mappingSheet;
-        let effBox = boxSheet;
-        if (!batch && !mappingSheet) {
-          const seed = await loadSeed(state.market, state.poType);
-          if (cancelled) return;
-          if (seed.batch) {
-            effBatch = seed.batch;
-            await adapter.putBatch(seed.batch);
-          }
-          if (seed.mapping) {
-            effMapping = seed.mapping;
-            await adapter.putMappingSheet(state.market, seed.mapping);
-          }
-          if (seed.box) {
-            effBox = seed.box;
-            await adapter.putBoxSheet(state.market, seed.box);
-          }
-          seededStock = seed.stock;
-          if (seed.notes.length) {
-            dispatch({
-              type: "notice",
-              notice: `Loaded sample data: ${seed.notes.join(", ")}. Upload your own files to replace it.`,
-            });
-          }
-        }
-
-        const batchId = effBatch?.id ?? "";
+        const batchId = batch?.id ?? "";
         const [lineDecisions, fcDecisions] = batchId
           ? await Promise.all([
               adapter.getLineDecisions(batchId),
@@ -212,22 +186,63 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ])
           : [{}, {}];
         if (cancelled) return;
+        completed = true;
+        // Hydrate from stored state IMMEDIATELY. Sample data is optional and is
+        // applied afterwards, so a slow or missing /seed/ can never leave the
+        // dashboard stuck on "Loading...".
         dispatch({
           type: "hydrate",
           payload: {
-            batchMeta: effBatch,
-            mappingSheet: effMapping,
-            boxSheet: effBox,
+            batchMeta: batch,
+            mappingSheet,
+            boxSheet,
             mappingOverrides,
             boxOverrides,
             settings,
             lineDecisions,
             fcDecisions,
-            ...(seededStock ? { stock: seededStock } : {}),
           },
+        });
+
+        // Fill only the gaps with sample data, so a missing mapping is seeded even
+        // when a PO already exists. An operator's own upload lives in storage and is
+        // therefore never replaced.
+        const seed = await loadSeed({
+          market: state.market,
+          poType: state.poType,
+          hasBatch: !!batch,
+          hasMapping: !!mappingSheet,
+          hasBox: !!boxSheet,
+          hasStock: false,
+        });
+        if (cancelled || !seed.notes.length) return;
+        if (seed.batch) {
+          await adapter.putBatch(seed.batch);
+          dispatch({ type: "batch", batch: seed.batch });
+          const [ld, fd] = await Promise.all([
+            adapter.getLineDecisions(seed.batch.id),
+            adapter.getFcDecisions(seed.batch.id),
+          ]);
+          if (cancelled) return;
+          dispatch({ type: "lineDecisions", decisions: ld });
+          dispatch({ type: "fcDecisions", decisions: fd });
+        }
+        if (seed.mapping) {
+          await adapter.putMappingSheet(state.market, seed.mapping);
+          dispatch({ type: "mappingSheet", sheet: seed.mapping });
+        }
+        if (seed.box) {
+          await adapter.putBoxSheet(state.market, seed.box);
+          dispatch({ type: "boxSheet", sheet: seed.box });
+        }
+        if (seed.stock) dispatch({ type: "stock", stock: seed.stock });
+        dispatch({
+          type: "notice",
+          notice: `Loaded sample data: ${seed.notes.join(", ")}. Upload your own files to replace it.`,
         });
       } catch (err) {
         if (!cancelled) {
+          completed = true;
           dispatch({ type: "error", error: describe(err) });
           dispatch({ type: "hydrate", payload: {} });
         }
@@ -235,6 +250,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })();
     return () => {
       cancelled = true;
+      // Only release the guard if this run never finished; otherwise a remount
+      // would needlessly re-fetch and re-seed.
+      if (!completed) hydratedFor.current = "";
     };
   }, [state.market, state.poType]);
 

@@ -115,10 +115,36 @@ function giveJsdomLayout(): () => void {
   };
 }
 
+/**
+ * Waits for a condition by polling OUTSIDE Testing Library's `act` wrapper.
+ *
+ * `waitFor` keeps `act` open for its whole polling window, which can prevent a state
+ * update originating in an async effect from ever being committed — so it polls a DOM
+ * that cannot change. Yielding to the macrotask queue between checks lets the store's
+ * hydration settle, after which a plain synchronous query works.
+ */
+async function settleUntil(
+  predicate: () => boolean,
+  { timeout = 5000, interval = 50 }: { timeout?: number; interval?: number } = {}
+): Promise<void> {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    if (predicate()) return;
+    if (Date.now() > deadline) throw new Error("settleUntil: condition never became true");
+    await new Promise((resolve) => setTimeout(resolve, interval));
+  }
+}
+
+/** True when the page anywhere contains `text`. */
+const pageHas = (text: string) => () => (document.body.textContent ?? "").includes(text);
+
 let restoreLayout: (() => void) | null = null;
 
 beforeEach(() => {
   localStorage.clear();
+  // The app keeps the open tab in the URL hash, which survives cleanup() and would
+  // otherwise leak the previous test's tab into the next one.
+  window.history.replaceState(null, "", window.location.pathname);
   seed();
   restoreLayout = giveJsdomLayout();
   // jsdom has no matchMedia; the theme effect needs it.
@@ -197,13 +223,13 @@ describe("Edit Line Sheet", () => {
     await waitFor(() => expect(screen.getByText(/Warehouse value check/)).toBeTruthy());
     // All 17 Amazon FCs appear in the value table.
     await waitFor(() => {
-      const valueRows = document.querySelectorAll("details.box table.dt tbody tr");
+      const valueRows = document.querySelectorAll("details.fcbox table.dt tbody tr");
       expect(valueRows.length).toBe(17);
     });
     // With NO stock loaded nothing is routed to a unit, so every FC's send value is 0
     // and auto-cut cuts all 17. That is correct, but it would read as a low-value cut,
     // so the UI must say what actually caused it.
-    const summary = [...document.querySelectorAll("details.box > summary")].find((el) =>
+    const summary = [...document.querySelectorAll("details.fcbox > summary")].find((el) =>
       /Warehouse value check/.test(el.textContent ?? "")
     );
     expect(summary?.textContent).toMatch(/17 cut of 17/);
@@ -352,7 +378,7 @@ describe("Stock Check — with the real stock snapshot", () => {
     // Back to the Edit Line Sheet, where the value check lives.
     fireEvent.click(screen.getByRole("tab", { name: "Edit Line Sheet" }));
     await waitFor(() => {
-      const summary = [...document.querySelectorAll("details.box > summary")].find((el) =>
+      const summary = [...document.querySelectorAll("details.fcbox > summary")].find((el) =>
         /Warehouse value check/.test(el.textContent ?? "")
       );
       expect(summary?.textContent).toMatch(/0 cut of 17/);
@@ -422,16 +448,111 @@ describe("market and PO type switching", () => {
     await waitFor(() =>
       expect(screen.getByRole("tab", { name: "Stock Check (DE)" })).toBeTruthy()
     );
-    expect(await screen.findByText(/No PO loaded for DE Weekly/)).toBeTruthy();
+    await settleUntil(pageHas("No PO loaded for DE Weekly"));
+    expect(screen.getByText(/No PO loaded for DE Weekly/)).toBeTruthy();
   });
 
   it("switching to Bulk keeps the UK PO slot separate", async () => {
     renderApp();
     fireEvent.click(await screen.findByRole("button", { name: "Bulk PO" }));
-    expect(await screen.findByText(/No PO loaded for UK Bulk/)).toBeTruthy();
+    await settleUntil(pageHas("No PO loaded for UK Bulk"));
+    expect(screen.getByText(/No PO loaded for UK Bulk/)).toBeTruthy();
   });
 });
 
 function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\&]/g, "\\$&");
 }
+
+describe("sample-data seeding", () => {
+  /** Serves the seed files from disk, standing in for the dev/static server. */
+  function stubSeedFetch(): void {
+    const { readFileSync, existsSync } = require("node:fs") as typeof import("node:fs");
+    const { join } = require("node:path") as typeof import("node:path");
+    const dir = join(process.cwd(), "app", "public", "seed");
+    vi.stubGlobal("fetch", async (url: string) => {
+      const name = String(url).split("/").pop() ?? "";
+      const file = join(dir, name);
+      if (!existsSync(file)) return { ok: false, status: 404 } as Response;
+      const text = readFileSync(file, "utf8");
+      return { ok: true, status: 200, json: async () => JSON.parse(text) } as Response;
+    });
+  }
+
+  it("seeds the MAPPING even when a PO is already loaded", async () => {
+    // The reported bug: an operator had uploaded a PO, so the old all-or-nothing
+    // gate skipped seeding entirely and Whole Mapping stayed empty for good.
+    localStorage.clear();
+    window.history.replaceState(null, "", window.location.pathname);
+    const po = loadUkPo();
+    localStorage.setItem(
+      "v2.batch.UK.Weekly",
+      JSON.stringify({
+        id: "operator-upload",
+        market: "UK",
+        poType: "Weekly",
+        filename: "their-own-po.csv",
+        uploadedAt: new Date().toISOString(),
+        lineCount: po.lines.length,
+        header: po.header,
+        rows: [po.header, ...po.lines.map((l) => po.header.map((h) => l.raw[h] ?? ""))],
+      })
+    );
+    expect(localStorage.getItem("v2.mapping.UK")).toBeNull();
+
+    stubSeedFetch();
+    renderApp();
+
+    await settleUntil(() => localStorage.getItem("v2.mapping.UK") !== null, { timeout: 10000 });
+    const stored = JSON.parse(localStorage.getItem("v2.mapping.UK")!);
+    expect(stored.rows.length).toBe(5750);
+
+    // The operator's own PO is untouched.
+    const batch = JSON.parse(localStorage.getItem("v2.batch.UK.Weekly")!);
+    expect(batch.id).toBe("operator-upload");
+    expect(batch.filename).toBe("their-own-po.csv");
+  });
+
+  it("never replaces a mapping the operator uploaded", async () => {
+    localStorage.clear();
+    window.history.replaceState(null, "", window.location.pathname);
+    localStorage.setItem(
+      "v2.mapping.UK",
+      JSON.stringify({
+        filename: "their-own-mapping.csv",
+        uploadedAt: new Date().toISOString(),
+        header: ["ASIN", "Channel", "Listings SKU", "Correct SKU", "EAN", "Image Url"],
+        rows: [["B0OWN00001", "LEDSone", "OWN-SKU", "OWN-SKU", "1", ""]],
+      })
+    );
+    stubSeedFetch();
+    renderApp();
+
+    await settleUntil(pageHas("Whole Mapping"));
+    await settleUntil(() => {
+      const m = JSON.parse(localStorage.getItem("v2.mapping.UK")!);
+      return m.filename === "their-own-mapping.csv" && m.rows.length === 1;
+    });
+    const m = JSON.parse(localStorage.getItem("v2.mapping.UK")!);
+    expect(m.filename).toBe("their-own-mapping.csv");
+    expect(m.rows).toHaveLength(1);
+  });
+
+  it("retries seeding after a failed load instead of giving up for good", async () => {
+    // The second bug: a 'seeded' marker was written even when every fetch failed,
+    // so one bad load (files missing, server restarting) suppressed seeding forever.
+    localStorage.clear();
+    window.history.replaceState(null, "", window.location.pathname);
+    vi.stubGlobal("fetch", async () => ({ ok: false, status: 404 }) as Response);
+    const first = renderApp();
+    await settleUntil(pageHas("No PO loaded"), { timeout: 8000 });
+    expect(localStorage.getItem("v2.mapping.UK")).toBeNull();
+    first.unmount();
+
+    // Now the files are available: the next load must seed.
+    stubSeedFetch();
+    renderApp();
+    await settleUntil(() => localStorage.getItem("v2.mapping.UK") !== null, { timeout: 10000 });
+    expect(JSON.parse(localStorage.getItem("v2.mapping.UK")!).rows.length).toBe(5750);
+  });
+});

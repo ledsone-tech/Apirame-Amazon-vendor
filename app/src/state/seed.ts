@@ -1,37 +1,28 @@
 /**
- * First-run seed data.
+ * First-run sample data.
  *
  * The original dashboard shipped with real data embedded, so it opened with 517 PO
- * lines already on screen. This loads the same datasets from /seed/*.json on first
- * run, so the app is immediately usable instead of showing an empty state.
+ * lines already on screen. This loads the same datasets from /seed/*.json so the app
+ * is immediately usable instead of showing an empty state.
  *
- * - Fetched LAZILY, so the ~1.3 MB stays out of the JS bundle.
- * - Seeded ONCE per market/PO-type: an operator's own upload replaces it and is
- *   never overwritten by the seed again.
- * - Stock is seeded as a SNAPSHOT (`isLive: false`) carrying its original as-at
- *   date, so a stale figure is never shown as live.
+ * Gating is PER DATASET: each sheet is seeded only when that sheet is absent from
+ * storage. An operator's own upload is written to storage, so it is never replaced.
+ *
+ * Two earlier bugs this design removes:
+ *   - a single "seed everything or nothing" gate meant that if a PO already existed
+ *     (e.g. the operator had uploaded one), the MAPPING was never seeded and the
+ *     Whole Mapping tab stayed empty permanently;
+ *   - a "seeded" marker written even when every fetch failed meant one bad load
+ *     (seed files missing, dev server restarting) suppressed seeding for good.
+ *
+ * Fetches are lazy, so the ~1.3 MB stays out of the JS bundle, and best-effort, so a
+ * slow or missing /seed/ never blocks the dashboard.
  */
 import type { Market, PoType, StockSnapshot } from "@domain/types.js";
 import type { StoredBatch, StoredSheet } from "../storage/adapter.js";
 
-/** Marks a market/PO-type as seeded so we never fight an operator's own upload. */
-const seededKey = (market: Market, poType: PoType) => `v2.seeded.${market}.${poType}`;
-
-export function wasSeeded(market: Market, poType: PoType): boolean {
-  try {
-    return localStorage.getItem(seededKey(market, poType)) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function markSeeded(market: Market, poType: PoType): void {
-  try {
-    localStorage.setItem(seededKey(market, poType), "1");
-  } catch {
-    /* private mode: seeding simply repeats next load, which is harmless */
-  }
-}
+/** Seeding is optional; never let it hold anything up for longer than this. */
+const SEED_TIMEOUT_MS = 5000;
 
 async function fetchJson<T>(name: string): Promise<T | null> {
   try {
@@ -39,7 +30,14 @@ async function fetchJson<T>(name: string): Promise<T | null> {
     // root tsconfig, which does not pull in vite/client types.
     const base =
       (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
-    const res = await fetch(`${base}seed/${name}.json`, { cache: "force-cache" });
+    // "no-cache" still uses the HTTP cache but REVALIDATES with the server, so a
+    // refreshed stock extract is picked up. "force-cache" meant a browser that had
+    // once loaded these files would keep serving the old copy indefinitely —
+    // operators saw month-old stock figures with no way to clear them.
+    const res = await fetch(`${base}seed/${name}.json`, {
+      cache: "no-cache",
+      signal: AbortSignal.timeout(SEED_TIMEOUT_MS),
+    });
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
@@ -61,35 +59,48 @@ interface SeedStock {
   table: Record<string, number[]>;
 }
 
+/** What is already present, so only the gaps are fetched. */
+export interface SeedRequest {
+  readonly market: Market;
+  readonly poType: PoType;
+  readonly hasBatch: boolean;
+  readonly hasMapping: boolean;
+  readonly hasBox: boolean;
+  readonly hasStock: boolean;
+}
+
 export interface SeedResult {
   readonly batch: StoredBatch | null;
   readonly mapping: StoredSheet | null;
   readonly box: StoredSheet | null;
   readonly stock: StockSnapshot | null;
+  /** Human-readable summary of what was loaded; empty means nothing was. */
   readonly notes: readonly string[];
 }
 
 const EMPTY: SeedResult = { batch: null, mapping: null, box: null, stock: null, notes: [] };
 
-/**
- * Loads whatever seed exists for this market + PO type.
- * Only the UK Weekly PO is seeded, because that is the only real PO the original
- * dashboard embedded; the mapping, box and stock sheets are seeded for both markets.
- */
-export async function loadSeed(market: Market, poType: PoType): Promise<SeedResult> {
-  if (wasSeeded(market, poType)) return EMPTY;
+/** Loads only the datasets this market / PO type is missing. */
+export async function loadSeed(req: SeedRequest): Promise<SeedResult> {
+  const { market, poType, hasBatch, hasMapping, hasBox, hasStock } = req;
+  if (hasBatch && hasMapping && hasBox && hasStock) return EMPTY;
 
-  const notes: string[] = [];
   const marketTag = market.toLowerCase();
 
+  // Only the UK Weekly PO is seeded: it is the one real PO the original dashboard
+  // embedded. Mapping, box details and stock are seeded for whichever market applies.
+  const wantPo = !hasBatch && market === "UK" && poType === "Weekly";
+  const wantBox = !hasBox && market === "UK";
+
   const [po, mappingSheet, boxSheet, stock] = await Promise.all([
-    market === "UK" && poType === "Weekly" ? fetchJson<SeedPo>("po-uk-weekly") : Promise.resolve(null),
-    fetchJson<SeedSheet>(`mapping-${marketTag}`),
-    market === "UK" ? fetchJson<SeedSheet>("box-uk") : Promise.resolve(null),
-    fetchJson<SeedStock>(`stock-${marketTag}`),
+    wantPo ? fetchJson<SeedPo>("po-uk-weekly") : Promise.resolve(null),
+    hasMapping ? Promise.resolve(null) : fetchJson<SeedSheet>(`mapping-${marketTag}`),
+    wantBox ? fetchJson<SeedSheet>("box-uk") : Promise.resolve(null),
+    hasStock ? Promise.resolve(null) : fetchJson<SeedStock>(`stock-${marketTag}`),
   ]);
 
   const now = new Date().toISOString();
+  const notes: string[] = [];
 
   const batch: StoredBatch | null = po
     ? {
@@ -109,16 +120,21 @@ export async function loadSeed(market: Market, poType: PoType): Promise<SeedResu
   if (boxSheet) notes.push(`${boxSheet.rows.length} box details`);
   if (stock) notes.push(`stock for ${Object.keys(stock.table).length} SKUs`);
 
-  markSeeded(market, poType);
-
   return {
     batch,
     mapping: mappingSheet
-      ? { filename: mappingSheet.filename, uploadedAt: now, header: mappingSheet.header, rows: mappingSheet.rows }
+      ? {
+          filename: mappingSheet.filename,
+          uploadedAt: now,
+          header: mappingSheet.header,
+          rows: mappingSheet.rows,
+        }
       : null,
     box: boxSheet
       ? { filename: boxSheet.filename, uploadedAt: now, header: boxSheet.header, rows: boxSheet.rows }
       : null,
+    // Seeded stock is a SNAPSHOT and is labelled as one, so a month-old figure is
+    // never presented as live.
     stock: stock ? { table: stock.table, at: stock.at, isLive: false } : null,
     notes,
   };
