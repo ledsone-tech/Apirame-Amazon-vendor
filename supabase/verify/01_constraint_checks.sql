@@ -2,7 +2,7 @@
 -- seed a user + batch + two lines
 insert into auth.users (id) values ('11111111-1111-1111-1111-111111111111');
 insert into app_user (id,email,display_name,role) values
- ('11111111-1111-1111-1111-111111111111','a@b.c','Op','ops');
+ ('11111111-1111-1111-1111-111111111111','a@b.c','Op','operator');
 insert into po_batch (market,po_type,source_filename,source_sha256,header,line_count,uploaded_by)
  values ('UK','Weekly','f.csv', repeat('a',64), '["PO"]'::jsonb, 2,
          '11111111-1111-1111-1111-111111111111');
