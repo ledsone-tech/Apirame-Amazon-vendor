@@ -1,0 +1,48 @@
+# =============================================================================
+# What must never be uploaded to Vercel.
+#
+# .gitignore already keeps these out of the repository, so a Vercel build driven
+# from GitHub never sees them. This file closes the OTHER door: `vercel deploy`
+# run from a developer's machine uploads the WORKING DIRECTORY, where these files
+# very much do exist (a local `npm run build` copies app/public/seed/*.json into
+# app/dist/seed/ as anonymously downloadable static assets).
+#
+# Belt and braces, deliberately. Losing live vendor pricing, PO volumes or stock
+# levels to a public URL is not a risk worth one point of redundancy.
+# =============================================================================
+
+# --- REAL COMPANY DATA -------------------------------------------------------
+app/public/seed/*.json
+app/dist/seed/
+tests/fixtures/
+*stock*.txt
+*_skus.txt
+*.local.json
+
+# --- credentials -------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+*credential*
+*secret*
+.npmrc
+.netrc
+
+# --- internal documents and evidence ----------------------------------------
+docs/
+evidence/
+coverage/
+
+# --- build output (Vercel builds it itself) and local noise ------------------
+app/dist/
+dist/
+build/
+node_modules/
+tests/
+*.log
+.git/

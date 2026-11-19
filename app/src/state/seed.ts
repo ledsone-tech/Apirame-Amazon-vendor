@@ -24,6 +24,28 @@ import type { StoredBatch, StoredSheet } from "../storage/adapter.js";
 /** Seeding is optional; never let it hold anything up for longer than this. */
 const SEED_TIMEOUT_MS = 5000;
 
+/**
+ * Sample seeding is a LOCAL DEVELOPMENT convenience and is off in a production
+ * build unless someone opts in explicitly.
+ *
+ * The files under `app/public/seed/` hold real company data — vendor pricing, PO
+ * volumes and warehouse stock levels. Anything in `public/` is copied verbatim into
+ * `app/dist/` and served to anyone who knows the URL, with no authentication. Two
+ * other layers already stop those files reaching a deployment (`.gitignore` keeps
+ * them out of the repo, `.vercelignore` keeps them out of a CLI upload); this is the
+ * third, and the only one that still holds if the first two are bypassed.
+ *
+ * `VITE_ENABLE_SAMPLE_SEED=true` re-enables it for a demonstration build, which must
+ * be pointed at synthetic data. Deliberately a build-time constant, not a runtime
+ * setting: it is then statically false in production and the fetch cannot be
+ * triggered from the browser at all.
+ */
+export function sampleSeedEnabled(): boolean {
+  const env = (import.meta as { env?: { DEV?: boolean; VITE_ENABLE_SAMPLE_SEED?: string } }).env;
+  if (env?.VITE_ENABLE_SAMPLE_SEED === "true") return true;
+  return env?.DEV === true;
+}
+
 async function fetchJson<T>(name: string): Promise<T | null> {
   try {
     // Read Vite's BASE_URL defensively: this module is also typechecked by the
@@ -83,6 +105,8 @@ const EMPTY: SeedResult = { batch: null, mapping: null, box: null, stock: null, 
 /** Loads only the datasets this market / PO type is missing. */
 export async function loadSeed(req: SeedRequest): Promise<SeedResult> {
   const { market, poType, hasBatch, hasMapping, hasBox, hasStock } = req;
+  // Off in production: real sample data must never be fetched from a public URL.
+  if (!sampleSeedEnabled()) return EMPTY;
   if (hasBatch && hasMapping && hasBox && hasStock) return EMPTY;
 
   const marketTag = market.toLowerCase();
