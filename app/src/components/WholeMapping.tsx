@@ -447,10 +447,10 @@ function EditRow({
 
   return (
     <span style={{ display: "inline-flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
-      <input className="edin" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Correct SKU" style={{ width: 230 }} />
-      <input className="edin" value={ean} onChange={(e) => setEan(e.target.value)} placeholder="EAN" style={{ width: 130 }} />
-      <input className="edin" value={img} onChange={(e) => setImg(e.target.value)} placeholder="Image Url" style={{ width: 190 }} />
-      <input className="edin" value={box} onChange={(e) => setBox(e.target.value)} placeholder="Box size" style={{ width: 130 }} />
+      <input type="text" className="edin" value={sku} onChange={(e) => setSku(e.target.value)} placeholder="Correct SKU" style={{ width: 230 }} />
+      <input type="text" className="edin" value={ean} onChange={(e) => setEan(e.target.value)} placeholder="EAN" style={{ width: 130 }} />
+      <input type="text" className="edin" value={img} onChange={(e) => setImg(e.target.value)} placeholder="Image Url" style={{ width: 190 }} />
+      <input type="text" className="edin" value={box} onChange={(e) => setBox(e.target.value)} placeholder="Box size" style={{ width: 130 }} />
       <button
         className="dlb"
         onClick={async () => {
@@ -504,6 +504,7 @@ function AddMapping({
   return (
     <div className="fcctl" style={{ flexWrap: "wrap", gap: 8 }}>
       <input
+        type="text"
         list="unmapped-asins"
         value={asin}
         onChange={(e) => setAsin(e.target.value.toUpperCase())}
@@ -518,6 +519,7 @@ function AddMapping({
       </datalist>
 
       <input
+        type="text"
         value={sku}
         onChange={(e) => setSku(e.target.value)}
         placeholder="Correct SKU (use + for a combo)"
@@ -525,6 +527,7 @@ function AddMapping({
         aria-label="Correct SKU"
       />
       <input
+        type="text"
         value={ean}
         onChange={(e) => setEan(e.target.value)}
         placeholder="EAN (optional)"
@@ -532,6 +535,7 @@ function AddMapping({
         aria-label="EAN"
       />
       <input
+        type="text"
         value={box}
         onChange={(e) => setBox(e.target.value)}
         placeholder="Box size (optional)"
@@ -539,6 +543,7 @@ function AddMapping({
         aria-label="Box size"
       />
       <input
+        type="text"
         value={img}
         onChange={(e) => setImg(e.target.value)}
         placeholder="Image Url (optional)"

@@ -137,8 +137,16 @@ header.app h1 {
 }
 .btn-clear:hover { text-decoration: underline; }
 
+/* `input:not([type])` matters: a CSS attribute selector matches the ATTRIBUTE, not
+   the DOM property, so `input[type="text"]` does NOT match `<input />` written
+   without an explicit type - even though the browser treats it as text. Such a
+   field rendered with no border at all and read as a label, which is exactly how
+   the manual "Add a mapping" fields shipped looking un-typeable.
+   `email`/`password`/`tel`/`url` are listed for the same reason. */
 input[type="search"], input[type="text"], input[type="number"],
-input[type="date"], select, textarea {
+input[type="date"], input[type="email"], input[type="password"],
+input[type="tel"], input[type="url"], input:not([type]),
+select, textarea {
   font: inherit;
   color: var(--ink);
   background: var(--bg);
