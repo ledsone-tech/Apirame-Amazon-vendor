@@ -243,12 +243,34 @@ export function StockCheck() {
                 disabled={!r.isMapped}
                 onChange={(e) => {
                   const v = e.target.value;
-                  void store.setLineDecision(r.identity, {
-                    ...state.lineDecisions[r.identity],
-                    warehouseManual: v === "auto" ? null : (v as Unit),
-                  }).catch(() => {
-                    /* the store reverts the control and shows the reason */
-                  });
+                  const target = v === "auto" ? null : (v as Unit);
+                  void store
+                    .setLineDecision(r.identity, {
+                      ...state.lineDecisions[r.identity],
+                      warehouseManual: target,
+                    })
+                    .then(() => {
+                      // A line sent to ANOTHER unit leaves this tab's list the
+                      // instant it is saved, because the table shows one unit at a
+                      // time. With no word said, that reads as "the change did not
+                      // work" — which is exactly how it was reported. Moving it to
+                      // the unit you are already on keeps it on screen, so only
+                      // that case ever looked successful.
+                      if (target && target !== unit) {
+                        store.notify(
+                          `${r.correctSku || r.line.asin} moved to ${target}. ` +
+                            `It has left the ${unit} list — open the ${target} tab to see it.`
+                        );
+                      } else if (target === null) {
+                        store.notify(
+                          `${r.correctSku || r.line.asin} returned to Auto. ` +
+                            `Rules 5 and 6 decide where it is picked from now.`
+                        );
+                      }
+                    })
+                    .catch(() => {
+                      /* the store reverts the control and shows the reason */
+                    });
                 }}
               >
                 <option value="auto">Auto</option>
