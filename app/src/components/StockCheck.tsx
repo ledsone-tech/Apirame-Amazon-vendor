@@ -134,7 +134,21 @@ export function StockCheck() {
         : batch.lines.filter((r) => {
             const u = String(r.assignment);
             const merged = MERGED_UNITS[unit as keyof typeof MERGED_UNITS];
-            return merged ? (merged as readonly string[]).includes(u) : u === unit;
+            const here = merged ? (merged as readonly string[]).includes(u) : u === unit;
+            if (here) return true;
+
+            // ALSO keep a line the rules would have placed here but an operator
+            // moved elsewhere. Without this the row simply vanished the moment it
+            // was moved, which read as "the dropdown does not work" — the change
+            // had in fact saved, there was just nowhere left to see it.
+            //
+            // It is shown as MOVED AWAY, not as part of this unit's picking list:
+            // reports and the tab counts use `assignment` and are unaffected, so
+            // this row is not picked from here.
+            const cameFromHere = merged
+              ? (merged as readonly string[]).includes(String(r.autoAssignment))
+              : String(r.autoAssignment) === unit;
+            return r.isManualWarehouse && cameFromHere;
           });
 
     return base.filter((r) => {
@@ -344,7 +358,20 @@ export function StockCheck() {
     );
   }
 
-  const approvedHere = tableRows.filter((r) => isApprovedLine(r, state.market));
+  // Counted from the lines ACTUALLY assigned to this unit, not from everything the
+  // table is showing. The table now also displays lines an operator moved AWAY from
+  // here, and counting those would inflate this unit's approved total and its units
+  // to send — a number a picker acts on. Reports use `approvedLinesForUnit`, which
+  // filters the same way, so the figure on screen and the figure in the file agree.
+  const movedAwayCount = tableRows.filter(
+    (r) => view !== "out" && r.isManualWarehouse && String(r.assignment) !== unit
+  ).length;
+
+  const approvedHere = tableRows.filter(
+    (r) =>
+      isApprovedLine(r, state.market) &&
+      (view === "out" || !(r.isManualWarehouse && String(r.assignment) !== unit))
+  );
   const box = ctx ? boxSummary({ ...ctx, unit: boxAllUnits ? units[0]! : unit }) : null;
 
   return (
@@ -633,6 +660,14 @@ export function StockCheck() {
                 <strong>{unit}</strong>: showing {tableRows.length.toLocaleString()} line(s),{" "}
                 {approvedHere.length.toLocaleString()} approved ·{" "}
                 {approvedHere.reduce((a, r) => a + r.sendQty, 0).toLocaleString()} units to send
+                {movedAwayCount > 0 && (
+                  <>
+                    {" · "}
+                    <span className="muted">
+                      {movedAwayCount} moved to another unit (shown dimmed, not counted here)
+                    </span>
+                  </>
+                )}
               </>
             )}
           </p>
@@ -655,7 +690,11 @@ export function StockCheck() {
               rowKey={(r) => r.identity}
               estimateRowHeight={36}
               maxHeight={620}
-              rowClassName={(r) => (r.isManualWarehouse || r.isManualQty ? "st-manual" : undefined)}
+              rowClassName={(r) => {
+              const movedAway = r.isManualWarehouse && String(r.assignment) !== unit;
+              if (movedAway) return "st-manual st-movedaway";
+              return r.isManualWarehouse || r.isManualQty ? "st-manual" : undefined;
+            }}
               emptyMessage={
                 view === "out" ? "Nothing is out of stock." : `No lines assigned to ${unit}.`
               }

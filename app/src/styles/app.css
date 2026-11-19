@@ -605,3 +605,10 @@ details.cols label { display: block; padding: 2px 0; }
 .nfprev table.nf tr.nf-whstart > td { border-top: 2px solid #c5221f; }
 
 .nfprev table.nf td.whn { font-weight: 700; color: var(--ink); }
+
+/* A line the rules would place in THIS unit but an operator moved elsewhere.
+   It stays on screen so the move is visible, and is dimmed with a left marker so
+   it cannot be mistaken for part of this unit's picking list. Reports and the tab
+   counts follow `assignment`, so this row is not picked from here. */
+tr.st-movedaway > td { opacity: 0.55; }
+tr.st-movedaway > td:first-child { box-shadow: inset 3px 0 0 var(--muted); }
