@@ -25,9 +25,9 @@ function stripSampleSeed() {
     apply: "build" as const,
     closeBundle() {
       if (process.env.VITE_ENABLE_SAMPLE_SEED === "true") {
-        this.warn(
-          "VITE_ENABLE_SAMPLE_SEED=true — sample datasets left in dist/seed/. " +
-            "This build must NOT be deployed with real company data."
+        console.warn(
+          "\n  [ledsone] WARNING: VITE_ENABLE_SAMPLE_SEED=true — sample datasets left " +
+            "in dist/seed/. This build must NOT be deployed with real company data.\n"
         );
         return;
       }

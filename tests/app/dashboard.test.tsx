@@ -227,14 +227,26 @@ describe("Edit Line Sheet", () => {
       expect(valueRows.length).toBe(17);
     });
     // With NO stock loaded nothing is routed to a unit, so every FC's send value is 0
-    // and auto-cut cuts all 17. That is correct, but it would read as a low-value cut,
-    // so the UI must say what actually caused it.
+    // and every FC therefore falls below the £30 minimum.
+    //
+    // CHANGED IN PHASE 4. This previously asserted "17 cut of 17": auto-cut defaulted
+    // ON, so merely opening the dashboard before loading stock cut all 17 Amazon FCs
+    // and emptied all five reports. Under the confirmed operator-control rule — "no
+    // automatic quantity cuts" — the default is off, so the count is 0 and the 17
+    // below-minimum FCs are flagged instead. The test's own name ("none cut") was
+    // already describing the intended behaviour rather than the behaviour it pinned.
     const summary = [...document.querySelectorAll("details.fcbox > summary")].find((el) =>
       /Warehouse value check/.test(el.textContent ?? "")
     );
-    expect(summary?.textContent).toMatch(/17 cut of 17/);
+    expect(summary?.textContent).toMatch(/0 cut of 17/);
+
+    // The warning survives the cut being removed: every FC still reports below-minimum.
+    const belowMin = document.querySelectorAll("details.fcbox table.dt tbody tr .lowv");
+    expect(belowMin.length).toBe(17);
+
+    // And the banner still explains the real cause, without claiming a cut happened.
     expect(screen.getByText(/No stock is loaded/)).toBeTruthy();
-    expect(screen.getByText(/consequence of that/)).toBeTruthy();
+    expect(screen.getByText(/Nothing has been cut/)).toBeTruthy();
   });
 
   it("filters the line table and reports the filtered count", async () => {

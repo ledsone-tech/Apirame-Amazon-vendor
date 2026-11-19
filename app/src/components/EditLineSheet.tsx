@@ -119,8 +119,22 @@ export function EditLineSheet() {
         {!state.stock && batch && (
           <div className="banner banner-warn" style={{ marginTop: 10 }}>
             <strong>No stock is loaded</strong>, so no line has been assigned to a shipping
-            unit and every Amazon FC shows a send value of 0. The cuts below are a
-            consequence of that, <em>not</em> of the £{state.settings.fcMinimum} minimum.
+            unit and every Amazon FC shows a send value of 0.{" "}
+            {/* The wording has to track `fcAutoCut`. It used to state flatly that the
+                cuts below came from the missing stock; with auto-cut off by default
+                there are no cuts to explain, and claiming otherwise would have the UI
+                describing something the operator cannot see. */}
+            {batch.fcValues.some((f) => f.cut) ? (
+              <>
+                The cuts below are a consequence of that, <em>not</em> of the £
+                {state.settings.fcMinimum} minimum.
+              </>
+            ) : (
+              <>
+                That is why every FC is flagged below the £{state.settings.fcMinimum}{" "}
+                minimum. Nothing has been cut.
+              </>
+            )}{" "}
             Load stock on the Stock Check tab first.
           </div>
         )}
@@ -189,6 +203,23 @@ export function EditLineSheet() {
                       </td>
                       <td className={f.belowMinimum ? "num lowv" : "num"}>
                         {f.value.toLocaleString(undefined, { minimumFractionDigits: 2 })} {f.currency}
+                        {/* Rule 8 still CALCULATES the shortfall with auto-cut off, so the
+                            warning has to be explicit. Without this the operator's only
+                            cue was a colour change on the number, which is not enough to
+                            act on when nothing is cut automatically any more. */}
+                        {f.belowMinimum && !f.cut && (
+                          <span
+                            className="wh-out"
+                            style={{ marginLeft: 8 }}
+                            title={
+                              `Below the ${f.currency} ${state.settings.fcMinimum.toFixed(2)} ` +
+                              `per-FC minimum (rule 8). Nothing has been cut — set Keep/Cut ` +
+                              `yourself if this FC should not ship.`
+                            }
+                          >
+                            BELOW MIN
+                          </span>
+                        )}
                       </td>
                       <td>
                         <select

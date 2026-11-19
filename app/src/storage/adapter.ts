@@ -53,12 +53,21 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  // PDF rule 5 default.
+  // PDF rule 5 default. This is a WAREHOUSE SELECTION threshold, not a quantity cut:
+  // it decides which unit a line is picked from, and never reduces a Send Qty.
   stockLimit: 50,
   stockLimitEnabled: true,
-  // PDF rule 8 default.
+  // PDF rule 8: the GBP 30.00 per-FC minimum. The VALUE IS STILL CALCULATED and a
+  // below-minimum FC is still flagged in the Edit Line Sheet — only the automatic
+  // cut is off.
   fcMinimum: 30,
-  fcAutoCut: true,
+  // OFF by default, per the confirmed business rule that operators make the final
+  // quantity and warehouse decisions and the system performs no automatic cuts.
+  // The original dashboard defaulted this ON, which silently removed every line of a
+  // below-minimum Amazon FC from all five reports. An operator can still cut an FC
+  // deliberately with the per-FC Keep/Cut control, which is unchanged, and can switch
+  // auto-cut back on in Settings.
+  fcAutoCut: false,
   theme: "auto",
 };
 
