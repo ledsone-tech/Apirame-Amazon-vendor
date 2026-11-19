@@ -34,8 +34,20 @@ const JSON_HEADERS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
-export default async function handler(req: Request): Promise<Response> {
-  if (req.method !== "POST") return json({ error: "Use POST." }, 405);
+/**
+ * Exported as a NAMED METHOD, not as `export default`.
+ *
+ * On Vercel's Node runtime a DEFAULT export is treated as the classic
+ * `(req, res) => void` signature, so a `Response` returned from it is silently
+ * IGNORED - the function then never writes a reply and the request hangs until the
+ * 300-second runtime timeout. That is exactly what the first deployment did: every
+ * /api/store call sat open for five minutes and curl reported HTTP 000.
+ *
+ * A named `POST` export opts into the Web fetch signature, where the returned
+ * Response is the reply. It also gives method routing for free: a GET now gets 405
+ * from the platform instead of reaching this code.
+ */
+export async function POST(req: Request): Promise<Response> {
 
   // --- 1. authenticate ----------------------------------------------------
   let user: AuthenticatedUser;
