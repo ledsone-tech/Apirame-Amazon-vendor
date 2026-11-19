@@ -161,6 +161,53 @@ union all select 'mapping_resolved security_invoker',
               and option_name = 'security_invoker'), 'NOT SET');
 
 
+-- --- 11. Has anyone changed anything recently? -------------------------------
+-- Audit rows are written by DATABASE TRIGGERS, not by the application, so a
+-- client that forgets cannot skip one. That is what makes this trustworthy.
+--
+-- READ `actor` WITH CARE while the only accounts are the QA ones: scripted work
+-- and a person clicking in the UI both sign in as the same account, so the column
+-- cannot tell them apart. It becomes a real audit trail once staff have their own
+-- logins.
+select a.at at time zone 'Asia/Colombo' as at_colombo,
+       age(now(), a.at)                 as ago,
+       coalesce(u.display_name, '?')    as actor,
+       a.entity,
+       a.action,
+       a.entity_id
+from audit_event a
+left join app_user u on u.id = a.actor_id
+order by a.at desc
+limit 50;
+
+
+-- --- 11a. Only the last 24 hours ---------------------------------------------
+-- select a.at at time zone 'Asia/Colombo' as at_colombo,
+--        coalesce(u.display_name, '?') as actor, a.entity, a.action, a.entity_id
+-- from audit_event a
+-- left join app_user u on u.id = a.actor_id
+-- where a.at > now() - interval '24 hours'
+-- order by a.at desc;
+
+
+-- --- 11b. Only what was ADDED (not changed or removed) -----------------------
+-- select a.at at time zone 'Asia/Colombo' as at_colombo,
+--        coalesce(u.display_name, '?') as actor, a.entity, a.entity_id
+-- from audit_event a
+-- left join app_user u on u.id = a.actor_id
+-- where a.action = 'INSERT'
+-- order by a.at desc;
+
+
+-- --- 11c. Summary: who did how much of what ----------------------------------
+-- select coalesce(u.display_name, '?') as actor, a.entity, a.action, count(*) n,
+--        max(a.at) at time zone 'Asia/Colombo' as last_change
+-- from audit_event a
+-- left join app_user u on u.id = a.actor_id
+-- group by 1, 2, 3
+-- order by max(a.at) desc;
+
+
 -- =============================================================================
 -- WRITES — commented out deliberately. Uncomment ONE, read it, then run it.
 -- =============================================================================
