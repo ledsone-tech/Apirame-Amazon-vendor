@@ -377,18 +377,39 @@ export function WholeMapping() {
         </div>
       )}
 
-      {quick === "missing" && missingAsins.length > 0 && (
-        <details className="fcbox" open>
-          <summary>Add a Correct SKU for a PO ASIN that is not in the mapping</summary>
-          <AddMapping
-            asins={missingAsins}
-            onAdd={async (asin, correctSku, imageUrl) => {
-              await store.setMappingOverride(asin, { correctSku, imageUrl, isAdded: true });
-              store.notify(`Mapped ${asin} to ${correctSku}`);
-            }}
-          />
-        </details>
-      )}
+      {/* Always available, not only under the "missing" filter. An operator who
+          knows an ASIN needs a mapping should not have to find the right filter
+          first; it opens by itself when there ARE unmapped PO ASINs. */}
+      <details className="fcbox" open={missingAsins.length > 0}>
+        <summary>
+          Add a mapping manually
+          {missingAsins.length > 0 && (
+            <span className="edtag" style={{ marginLeft: 8 }}>
+              {missingAsins.length} PO ASIN(s) not in the sheet
+            </span>
+          )}
+        </summary>
+        <AddMapping
+          asins={missingAsins}
+          onAdd={async (asin, correctSku, imageUrl, ean, boxSize) => {
+            // Stored as an OVERRIDE layered over the sheet, never as a sheet edit,
+            // so re-uploading the mapping cannot discard it. `isAdded` marks an
+            // ASIN the sheet does not contain at all.
+            await store.setMappingOverride(asin, {
+              correctSku,
+              ...(imageUrl ? { imageUrl } : {}),
+              ...(ean ? { ean } : {}),
+              isAdded: true,
+            });
+            // Box size is keyed by Correct SKU, not by ASIN, so it is a separate
+            // record — one box size serves every ASIN sharing that SKU.
+            if (boxSize) await store.setBoxOverride(correctSku, boxSize);
+            store.notify(
+              `Mapped ${asin} to ${correctSku}` + (boxSize ? ` with box size ${boxSize}` : "")
+            );
+          }}
+        />
+      </details>
 
       <p className="count">
         Showing <strong>{filtered.length.toLocaleString()}</strong> of {rows.length.toLocaleString()}{" "}
@@ -447,48 +468,107 @@ function EditRow({
   );
 }
 
-/** Adds a Correct SKU (and optional image) for an unmapped PO ASIN. */
+/**
+ * Adds a mapping by hand.
+ *
+ * The ASIN is a free-text field with the unmapped PO ASINs offered as suggestions,
+ * rather than a dropdown limited to them: an operator may legitimately want to map
+ * an ASIN that is not on today's PO at all, and a dropdown made that impossible.
+ *
+ * Everything is stored as an override layered over the uploaded sheet, so
+ * re-uploading the sheet never discards an operator's work.
+ */
 function AddMapping({
   asins,
   onAdd,
 }: {
   readonly asins: readonly string[];
-  readonly onAdd: (asin: string, correctSku: string, imageUrl: string) => Promise<void>;
+  readonly onAdd: (
+    asin: string,
+    correctSku: string,
+    imageUrl: string,
+    ean: string,
+    boxSize: string
+  ) => Promise<void>;
 }) {
-  const [asin, setAsin] = useState(asins[0] ?? "");
+  const [asin, setAsin] = useState("");
   const [sku, setSku] = useState("");
   const [img, setImg] = useState("");
+  const [ean, setEan] = useState("");
+  const [box, setBox] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const asinOk = /^[A-Z0-9]{10}$/i.test(asin.trim());
+  const ready = asinOk && sku.trim() !== "" && !busy;
 
   return (
-    <div className="fcctl">
-      <select value={asin} onChange={(e) => setAsin(e.target.value)}>
+    <div className="fcctl" style={{ flexWrap: "wrap", gap: 8 }}>
+      <input
+        list="unmapped-asins"
+        value={asin}
+        onChange={(e) => setAsin(e.target.value.toUpperCase())}
+        placeholder="ASIN (10 characters)"
+        style={{ minWidth: 150 }}
+        aria-label="ASIN"
+      />
+      <datalist id="unmapped-asins">
         {asins.map((a) => (
-          <option key={a} value={a}>{a}</option>
+          <option key={a} value={a} />
         ))}
-      </select>
+      </datalist>
+
       <input
         value={sku}
         onChange={(e) => setSku(e.target.value)}
         placeholder="Correct SKU (use + for a combo)"
-        style={{ minWidth: 280 }}
+        style={{ minWidth: 260 }}
+        aria-label="Correct SKU"
+      />
+      <input
+        value={ean}
+        onChange={(e) => setEan(e.target.value)}
+        placeholder="EAN (optional)"
+        style={{ minWidth: 140 }}
+        aria-label="EAN"
+      />
+      <input
+        value={box}
+        onChange={(e) => setBox(e.target.value)}
+        placeholder="Box size (optional)"
+        style={{ minWidth: 130 }}
+        aria-label="Box size"
       />
       <input
         value={img}
         onChange={(e) => setImg(e.target.value)}
         placeholder="Image Url (optional)"
-        style={{ minWidth: 220 }}
+        style={{ minWidth: 190 }}
+        aria-label="Image Url"
       />
+
       <button
         className="dlb"
-        disabled={!asin || !sku.trim()}
+        disabled={!ready}
         onClick={async () => {
-          await onAdd(asin, sku.trim(), img.trim());
-          setSku("");
-          setImg("");
+          setBusy(true);
+          try {
+            await onAdd(asin.trim().toUpperCase(), sku.trim(), img.trim(), ean.trim(), box.trim());
+            setAsin("");
+            setSku("");
+            setImg("");
+            setEan("");
+            setBox("");
+          } finally {
+            setBusy(false);
+          }
         }}
       >
-        Add mapping
+        {busy ? "Saving…" : "Add mapping"}
       </button>
+
+      {asin.trim() !== "" && !asinOk && (
+        <span className="miss">An ASIN is 10 letters or digits.</span>
+      )}
     </div>
   );
 }

@@ -12,7 +12,8 @@ import { useMemo, useState } from "react";
 import { useStore } from "../state/store.js";
 import { DataTable, type Column } from "./DataTable.js";
 import { StockLoader } from "./StockLoader.js";
-import { downloadCsv, downloadXlsx, isoDate } from "../state/ingest.js";
+import { downloadCsv, downloadXlsx, isoDate, labelDate } from "../state/ingest.js";
+import { ReportPreview } from "./ReportPreview.js";
 import { approvedLinesForUnit, isApprovedLine, MERGED_UNITS } from "@domain/decisions/resolve.js";
 import { isOutStatus } from "@domain/warehouse/select.js";
 import { formatWhNumber } from "@domain/decisions/minimum-value.js";
@@ -609,17 +610,31 @@ export function StockCheck() {
               </>
             )}
           </p>
-          <DataTable
-            rows={tableRows}
-            columns={columns}
-            rowKey={(r) => r.identity}
-            estimateRowHeight={36}
-            maxHeight={620}
-            rowClassName={(r) => (r.isManualWarehouse || r.isManualQty ? "st-manual" : undefined)}
-            emptyMessage={
-              view === "out" ? "Nothing is out of stock." : `No lines assigned to ${unit}.`
-            }
-          />
+          {/* Selecting a report shows WHAT IT CONTAINS, from the same builders the
+              downloads use. An operator approving a shipment should not have to
+              download a file and open it elsewhere to see what the warehouse will
+              be told to pick. */}
+          {report && view === "lines" ? (
+            <ReportPreview
+              kind={report}
+              lines={approvedHere}
+              whNumbers={batch.whNumbers}
+              mapping={mapping}
+              labelDate={labelDate(bcDate)}
+            />
+          ) : (
+            <DataTable
+              rows={tableRows}
+              columns={columns}
+              rowKey={(r) => r.identity}
+              estimateRowHeight={36}
+              maxHeight={620}
+              rowClassName={(r) => (r.isManualWarehouse || r.isManualQty ? "st-manual" : undefined)}
+              emptyMessage={
+                view === "out" ? "Nothing is out of stock." : `No lines assigned to ${unit}.`
+              }
+            />
+          )}
           <section className="filters" style={{ marginTop: 10 }}>
             <button
               className="dlb"
