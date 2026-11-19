@@ -267,11 +267,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         });
         if (cancelled || !seed.notes.length) return;
         if (seed.batch) {
-          await adapter.putBatch(seed.batch);
-          dispatch({ type: "batch", batch: seed.batch });
+          // Same rule as an upload: the store decides the id, not the seed file.
+          const seededId = await adapter.putBatch(seed.batch);
+          dispatch({ type: "batch", batch: { ...seed.batch, id: seededId } });
           const [ld, fd] = await Promise.all([
-            adapter.getLineDecisions(seed.batch.id),
-            adapter.getFcDecisions(seed.batch.id),
+            adapter.getLineDecisions(seededId),
+            adapter.getFcDecisions(seededId),
           ]);
           if (cancelled) return;
           dispatch({ type: "lineDecisions", decisions: ld });
@@ -451,9 +452,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // Parse BEFORE storing, so an invalid file is rejected with a clear
           // message and never replaces a good batch.
           const p = parsePoRows(rows);
-          const id = `${state.market}-${state.poType}-${Date.now().toString(36)}`;
-          const stored: StoredBatch = {
-            id,
+          // A PLACEHOLDER id. The store must not keep it: the database assigns the
+          // real one, and po_line.batch_id is a bigint, so decisions keyed on this
+          // string were rejected with `invalid input syntax for type bigint`.
+          const placeholder = `${state.market}-${state.poType}-${Date.now().toString(36)}`;
+          const draft: StoredBatch = {
+            id: placeholder,
             market: state.market,
             poType: state.poType,
             filename,
@@ -462,7 +466,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             header: p.header,
             rows: rows.map((r) => r.map((c) => String(c ?? ""))),
           };
-          await adapter.putBatch(stored);
+
+          // Store FIRST, then remove what it supersedes. The other order loses the
+          // existing PO if the upload then fails, which is the one outcome an
+          // operator cannot recover from.
+          const id = await adapter.putBatch(draft);
+          const stored: StoredBatch = { ...draft, id };
+
+          // A new upload REPLACES the previous PO for this market and type.
+          // Without this every upload stacked up and only the newest was visible,
+          // so an operator could not tell which PO they were looking at — and the
+          // hidden ones kept their decisions, waiting to resurface.
+          await adapter.clearBatch(state.market, state.poType, id);
+
           dispatch({ type: "batch", batch: stored });
           await reloadDecisions(id);
           dispatch({

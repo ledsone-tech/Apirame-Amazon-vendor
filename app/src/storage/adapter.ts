@@ -76,8 +76,28 @@ export interface StorageAdapter {
 
   // --- PO batches -----------------------------------------------------------
   getBatch(market: Market, poType: PoType): Promise<StoredBatch | null>;
-  putBatch(batch: StoredBatch): Promise<void>;
-  clearBatch(market: Market, poType: PoType): Promise<void>;
+  /**
+   * Stores an uploaded PO and returns THE ID THE CALLER MUST USE from now on.
+   *
+   * It used to return void, and that was a real defect. The UI invents a local id
+   * (`UK-Weekly-mwnhddcp`) before the upload, while the database assigns a bigint.
+   * With the server's id discarded, every decision made in that session was keyed
+   * `UK-Weekly-mwnhddcp#1` and the server rejected it with
+   * `invalid input syntax for type bigint`. It only worked after a reload, because
+   * `getBatch` returns the real id.
+   *
+   * So the id comes BACK: the local one is a placeholder until the store knows what
+   * the batch is actually called.
+   */
+  putBatch(batch: StoredBatch): Promise<string>;
+  /**
+   * Removes stored batches for the market and type.
+   *
+   * `exceptId` keeps one — used to REPLACE a PO safely: store the new one first,
+   * then drop what it supersedes, so a failed upload cannot leave the operator
+   * with nothing.
+   */
+  clearBatch(market: Market, poType: PoType, exceptId?: string): Promise<void>;
 
   // --- sheets ---------------------------------------------------------------
   getMappingSheet(market: Market): Promise<StoredSheet | null>;
@@ -172,11 +192,17 @@ export class LocalStorageAdapter implements StorageAdapter {
   async getBatch(market: Market, poType: PoType): Promise<StoredBatch | null> {
     return read<StoredBatch | null>(K.batch(market, poType), null);
   }
-  async putBatch(batch: StoredBatch): Promise<void> {
+  async putBatch(batch: StoredBatch): Promise<string> {
     write(K.batch(batch.market, batch.poType), batch);
+    // Local storage has no id of its own, so the caller's stands.
+    return batch.id;
   }
-  async clearBatch(market: Market, poType: PoType): Promise<void> {
+  async clearBatch(market: Market, poType: PoType, exceptId?: string): Promise<void> {
     try {
+      // Local storage holds exactly one batch per slot, so "keep this one" means
+      // there is nothing to remove.
+      const current = read<StoredBatch | null>(K.batch(market, poType), null);
+      if (exceptId && current?.id === exceptId) return;
       localStorage.removeItem(K.batch(market, poType));
     } catch {
       /* ignore */

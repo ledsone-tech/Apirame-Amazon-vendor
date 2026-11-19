@@ -279,17 +279,33 @@ export async function putBatch(db: Db, user: AuthenticatedUser, body: StoredBatc
   return { batchId: String(batchId), lineCount: payload.length, reused: false };
 }
 
-/** Withdraws an upload. po_line cascades; the audit row survives. */
-export async function clearBatch(db: Db, _user: AuthenticatedUser, body: { market: unknown; poType: unknown }) {
+/**
+ * Withdraws an upload. po_line cascades; the audit row survives.
+ *
+ * `exceptId` is how a REPLACE is done safely. A new upload supersedes the previous
+ * PO for that market and type, but deleting first and inserting after would lose
+ * the old one if the insert then failed. So the caller stores the new batch, gets
+ * its id, and asks for everything else to go — nothing is removed until the
+ * replacement is safely in.
+ */
+export async function clearBatch(
+  db: Db,
+  _user: AuthenticatedUser,
+  body: { market: unknown; poType: unknown; exceptId?: unknown }
+) {
   const m = market(body.market);
   const p = poType(body.poType);
-  const { error } = await db
-    .from("po_batch")
-    .delete()
-    .eq("market", m)
-    .eq("po_type", p);
+
+  let q = db.from("po_batch").delete().eq("market", m).eq("po_type", p);
+  if (body.exceptId !== undefined && body.exceptId !== null && String(body.exceptId) !== "") {
+    const keep = String(body.exceptId);
+    if (!/^[0-9]+$/.test(keep)) throw new StoreError(400, "exceptId must be a batch id.");
+    q = q.neq("id", keep);
+  }
+
+  const { data, error } = await q.select("id");
   if (error) throw new StoreError(500, `Could not withdraw the upload: ${error.message}`);
-  return { cleared: true };
+  return { cleared: true, removed: (data ?? []).length };
 }
 
 // ---------------------------------------------------------------------------

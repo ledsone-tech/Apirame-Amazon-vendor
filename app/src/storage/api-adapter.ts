@@ -158,18 +158,34 @@ export class ApiAdapter implements StorageAdapter {
     };
   }
 
-  async putBatch(batch: StoredBatch): Promise<void> {
-    await this.call("batch", "putBatch", {
+  async putBatch(batch: StoredBatch): Promise<string> {
+    const res = await this.call("batch", "putBatch", {
       market: batch.market,
       poType: batch.poType,
       filename: batch.filename,
       header: batch.header,
       rows: batch.rows,
     });
+    // THE DATABASE'S id, not the placeholder the UI invented. Every decision made
+    // in this session is keyed on it, and po_line.batch_id is a bigint — a local
+    // id like "UK-Weekly-mwnhddcp" is rejected outright.
+    const id = res.batchId;
+    if (typeof id !== "string" || id === "") {
+      throw new ApiAdapterError(
+        "The PO was stored but the server did not say under which id, so decisions " +
+          "could not be attached to it. Reload the page before making changes.",
+        500
+      );
+    }
+    return id;
   }
 
-  async clearBatch(market: Market, poType: PoType): Promise<void> {
-    await this.call("batch", "clearBatch", { market, poType });
+  async clearBatch(market: Market, poType: PoType, exceptId?: string): Promise<void> {
+    await this.call("batch", "clearBatch", {
+      market,
+      poType,
+      ...(exceptId ? { exceptId } : {}),
+    });
   }
 
   // --- sheets -------------------------------------------------------------
