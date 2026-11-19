@@ -30,6 +30,10 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AuthenticatedUser } from "./auth.js";
+// The single definition of how an Amazon export row becomes a PO line, and the one
+// the UI uses. Importing it here is what keeps the server and the screen in step.
+import { parsePoRows, fcCode } from "../domain/po/parser.js";
+import type { ParsedPo } from "../domain/types.js";
 
 export class StoreError extends Error {
   constructor(
@@ -193,56 +197,66 @@ export async function putBatch(db: Db, user: AuthenticatedUser, body: StoredBatc
   }
   const batchId = Number((ins.data as { id: number }).id);
 
-  const col = (name: string) => header.indexOf(name);
-  const idx = {
-    po: col("PO"),
-    asin: col("ASIN"),
-    fc: col("Amazon warehouse") >= 0 ? col("Amazon warehouse") : col("Ship to location"),
-    externalId: col("External ID"),
-    externalIdType: col("External ID type"),
-    model: col("Model number"),
-    qty: col("Quantity requested"),
-    expected: col("Expected quantity") >= 0 ? col("Expected quantity") : col("Quantity requested"),
-    cost: col("Unit cost"),
-    currency: col("Currency code"),
-    windowStart: col("Window start"),
-    windowEnd: col("Window end"),
-  };
+  // THE COLUMN NAMES COME FROM THE DOMAIN PARSER, NOT FROM HERE.
+  //
+  // This block used to name the columns itself — "Amazon warehouse", "Unit cost",
+  // "Expected quantity" — and every one of them was wrong. The real Amazon export
+  // uses "Warehouse", "Unit Cost", "Expected Quantity". `header.indexOf` returned
+  // -1 for each, the cell helper turned -1 into "", and the numeric helper turned ""
+  // into 0. So a 517-line PO imported "successfully" with expected_qty 0, unit_cost
+  // 0 and a blank fc_code on every single line: the right number of rows, none of
+  // the data, and not one error.
+  //
+  // `parsePoRows` is the one definition of how an Amazon row maps to fields, it
+  // VALIDATES the required columns instead of silently defaulting them, and it is
+  // held to the original dashboard's behaviour by the characterisation suite. Using
+  // it here means the server and the UI cannot disagree about what a PO line is.
+  let parsed: ParsedPo;
+  try {
+    parsed = parsePoRows(rows);
+  } catch (err) {
+    await db.from("po_batch").delete().eq("id", batchId);
+    throw new StoreError(
+      400,
+      err instanceof Error
+        ? err.message
+        : "The PO file could not be parsed; nothing was imported."
+    );
+  }
 
-  const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "") : "");
-  const num = (v: string) => {
-    const n = Number(String(v).replace(/[^0-9.\-]/g, ""));
-    return Number.isFinite(n) ? n : 0;
-  };
-  const fcCode = (fc: string) => String(fc).split(" - ")[0]!.trim().toUpperCase();
   const date = (v: string) => {
-    const d = new Date(v);
-    return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : null;
+    // Amazon writes dd/mm/yyyy. `new Date` reads that as mm/dd/yyyy where it can,
+    // which silently moves a delivery window, so the parts are taken explicitly.
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(v).trim());
+    if (m) {
+      const [, d, mo, y] = m;
+      const iso = `${y}-${mo!.padStart(2, "0")}-${d!.padStart(2, "0")}`;
+      return Number.isFinite(new Date(iso).getTime()) ? iso : null;
+    }
+    const dt = new Date(v);
+    return Number.isFinite(dt.getTime()) ? dt.toISOString().slice(0, 10) : null;
   };
 
-  const payload = dataRows.map((r, i) => {
-    const raw: Record<string, string> = {};
-    header.forEach((h, j) => (raw[h] = r[j] ?? ""));
-    const fc = cell(r, idx.fc);
-    return {
-      batch_id: batchId,
-      row_ordinal: i + 1,
-      raw,
-      po: cell(r, idx.po),
-      asin: cell(r, idx.asin),
-      amazon_fc: fc,
-      fc_code: fcCode(fc),
-      external_id: cell(r, idx.externalId),
-      external_id_type: cell(r, idx.externalIdType) || null,
-      model_number: cell(r, idx.model) || null,
-      window_start: date(cell(r, idx.windowStart)),
-      window_end: date(cell(r, idx.windowEnd)),
-      qty_requested: idx.qty >= 0 ? Math.trunc(num(cell(r, idx.qty))) : null,
-      expected_qty: Math.max(0, Math.trunc(num(cell(r, idx.expected)))),
-      unit_cost: Math.max(0, num(cell(r, idx.cost))),
-      currency_code: cell(r, idx.currency) || "GBP",
-    };
-  });
+  const payload = parsed.lines.map((l) => ({
+    batch_id: batchId,
+    row_ordinal: l.rowOrdinal,
+    // The row verbatim, every column, exactly as uploaded. po_line is immutable at
+    // the database level, so this stays the authoritative record of what Amazon sent.
+    raw: l.raw,
+    po: l.po,
+    asin: l.asin,
+    amazon_fc: l.amazonFc,
+    fc_code: fcCode(l.amazonFc),
+    external_id: l.externalId,
+    external_id_type: l.externalIdType || null,
+    model_number: l.modelNumber || null,
+    window_start: date(l.windowStart),
+    window_end: date(l.windowEnd),
+    qty_requested: Number.isFinite(l.quantityRequested) ? l.quantityRequested : null,
+    expected_qty: Math.max(0, Math.trunc(l.expectedQuantity)),
+    unit_cost: Math.max(0, l.unitCost),
+    currency_code: l.currencyCode || "GBP",
+  }));
 
   // Chunked: a 500-line PO is one request, but the limit is the payload size rather
   // than the line count, and a partial insert would leave a batch that lies about
@@ -281,6 +295,37 @@ export async function clearBatch(db: Db, _user: AuthenticatedUser, body: { marke
 // ---------------------------------------------------------------------------
 // mapping and box sheets
 // ---------------------------------------------------------------------------
+
+/**
+ * Resolves a column by any of several spellings, case- and spacing-insensitively.
+ *
+ * Exact string matching on a header is how the PO import silently wrote 517 lines
+ * of zeroes: the code looked for "Unit cost" and the file said "Unit Cost". The
+ * mapping sheet did the same with "Image" against "Image Url", blanking 6,235 image
+ * URLs with no error anywhere.
+ *
+ * So: normalise, accept aliases, and — the part that actually prevents a repeat —
+ * report what was NOT found, so the caller can refuse rather than default.
+ */
+export function columnResolver(header: readonly string[]) {
+  const norm = (s: string) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  const byNorm = new Map<string, number>();
+  header.forEach((h, i) => {
+    const k = norm(h);
+    if (k && !byNorm.has(k)) byNorm.set(k, i);
+  });
+
+  const missing: string[] = [];
+  const find = (...names: string[]): number => {
+    for (const n of names) {
+      const i = byNorm.get(norm(n));
+      if (i !== undefined) return i;
+    }
+    missing.push(names[0]!);
+    return -1;
+  };
+  return { find, missing };
+}
 
 async function putSheet(
   db: Db,
@@ -339,29 +384,62 @@ async function putSheet(
   }
   const id = Number((ins.data as { id: number }).id);
 
-  const col = (name: string) => header.indexOf(name);
+  const { find, missing } = columnResolver(header);
   const cell = (r: string[], i: number) => (i >= 0 ? (r[i] ?? "") : "");
   const data = rows.slice(1);
+
+  // Aliases are the spellings actually seen in the exports. The FIRST name in each
+  // call is the canonical one and is what a missing-column report names.
+  const cols =
+    kind === "mapping"
+      ? {
+          asin: find("ASIN"),
+          channel: find("Channel"),
+          listingsSku: find("Listings SKU", "Listing SKU"),
+          correctSku: find("Correct SKU", "CorrectSKU"),
+          ean: find("EAN", "Barcode"),
+          imageUrl: find("Image Url", "Image URL", "Image"),
+          fbmPrice: find("FBM Price"),
+          vendorPrice: find("Vendor Price", "VEN Price"),
+        }
+      : {
+          correctSku: find("Correct SKU", "CorrectSKU"),
+          boxSize: find("Box Size", "BoxSize"),
+        };
+
+  // Without this the sheet imports with the right number of rows and the wrong
+  // contents, which is worse than failing: an unmapped ASIN silently excludes its
+  // line from every report.
+  const required = kind === "mapping" ? ["ASIN", "Correct SKU"] : ["Correct SKU", "Box Size"];
+  const missingRequired = required.filter((r) => missing.includes(r));
+  if (missingRequired.length) {
+    await db.from(batchTable).delete().eq("id", id);
+    throw new StoreError(
+      400,
+      `The ${kind} sheet is missing required column(s): ${missingRequired.join(", ")}. ` +
+        `Found: ${header.join(", ")}. Nothing was imported.`
+    );
+  }
 
   const payload: Record<string, unknown>[] =
     kind === "mapping"
       ? data.map((r, i) => ({
           [fk]: id,
           row_ordinal: i + 1,
-          asin: cell(r, col("ASIN")),
-          channel: cell(r, col("Channel")) || null,
-          listings_sku: cell(r, col("Listings SKU")) || null,
-          correct_sku: cell(r, col("Correct SKU")) || null,
-          ean: cell(r, col("EAN")) || null,
-          image_url: cell(r, col("Image")) || null,
-          fbm_price: cell(r, col("FBM Price")) || null,
-          vendor_price: cell(r, col("Vendor Price")) || null,
+          asin: cell(r, cols.asin!),
+          channel: cell(r, cols.channel!) || null,
+          listings_sku: cell(r, cols.listingsSku!) || null,
+          correct_sku: cell(r, cols.correctSku!) || null,
+          ean: cell(r, cols.ean!) || null,
+          image_url: cell(r, cols.imageUrl!) || null,
+          fbm_price: cell(r, cols.fbmPrice!) || null,
+          vendor_price: cell(r, cols.vendorPrice!) || null,
         }))
       : data.map((r, i) => ({
           [fk]: id,
           row_ordinal: i + 1,
-          correct_sku: cell(r, col("Correct SKU")) || null,
-          box_size: cell(r, col("Box Size")) || null,
+          correct_sku: cell(r, cols.correctSku!) || null,
+          box_size: cell(r, cols.boxSize!) || null,
         }));
 
   const CHUNK = 1000;
@@ -372,7 +450,15 @@ async function putSheet(
       throw new StoreError(500, `${kind} import failed at row ${i + 1} and was rolled back: ${error.message}`);
     }
   }
-  return { sheetId: String(id), rowCount: payload.length, reused: false };
+  return {
+    sheetId: String(id),
+    rowCount: payload.length,
+    reused: false,
+    // Optional columns that were absent. Surfaced rather than swallowed: a blank
+    // column is a legitimate outcome, a MISSPELLED one is a defect, and only the
+    // caller can tell them apart.
+    ...(missing.length ? { missingColumns: missing } : {}),
+  };
 }
 
 export const putMappingSheet = (db: Db, u: AuthenticatedUser, b: { market: unknown; sheet: unknown }) =>
