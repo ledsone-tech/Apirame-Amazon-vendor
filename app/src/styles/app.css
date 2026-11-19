@@ -576,3 +576,32 @@ details.cols label { display: block; padding: 2px 0; }
 .savebar-saved { background: #e6f4ea; color: #1b5e20; }
 .savebar-failed,
 .savebar-conflict { background: #fce8e6; color: #a50e0e; font-weight: 600; }
+
+/* ---------------------------------------------------------------------------
+   New Format preview — the on-screen twin of the printed picking sheet.
+
+   Two things carry meaning and are not decoration:
+     * the product PICTURE, which is what a picker matches against the shelf;
+     * the RED RULE between Amazon warehouses, which is where one warehouse's
+       block ends and the next begins. The WH No column is deliberately blank
+       except on that first row, exactly as the printed sheet prints it.
+   --------------------------------------------------------------------------- */
+.nfprev table.nf { width: 100%; border-collapse: collapse; }
+
+.nfprev table.nf td { vertical-align: middle; padding: 6px 10px; }
+
+.nfimg {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  display: block;
+}
+
+/* The separator belongs to the row that STARTS a warehouse, so it sits between
+   the previous block and this one. */
+.nfprev table.nf tr.nf-whstart > td { border-top: 2px solid #c5221f; }
+
+.nfprev table.nf td.whn { font-weight: 700; color: var(--ink); }

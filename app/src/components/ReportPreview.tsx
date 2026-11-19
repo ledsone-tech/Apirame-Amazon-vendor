@@ -17,11 +17,11 @@ import { DataTable } from "./DataTable.js";
 import {
   PACKLIST_HEADER,
   TRANSFER_HEADER,
-  NEW_FORMAT_HEADER,
   buildPacklist,
   buildTransfer,
   buildNewFormat,
   buildBarcodeLabels,
+  newFormatTotals,
   type NewFormatRow,
 } from "@domain/reports/builders.js";
 import type { MappingIndex } from "@domain/mapping/mapping-index.js";
@@ -36,6 +36,35 @@ export interface ReportPreviewProps {
   readonly whNumbers: Readonly<Record<string, number>>;
   readonly mapping: MappingIndex;
   readonly labelDate: string;
+}
+
+/**
+ * The product picture, with the same fallback chain the printed sheet uses:
+ * mapping image -> box-sheet image -> inventory image. A broken URL steps to the
+ * next candidate rather than leaving a broken-image icon on a picking sheet.
+ */
+function NfImage({ candidates }: { candidates: readonly string[] }) {
+  const first = candidates[0];
+  if (!first) return <span className="noimg">—</span>;
+  return (
+    <img
+      className="nfimg"
+      src={first}
+      alt=""
+      loading="lazy"
+      data-alt={candidates.slice(1).join("|")}
+      onError={(e) => {
+        const img = e.currentTarget;
+        const rest = (img.dataset["alt"] ?? "").split("|").filter(Boolean);
+        if (rest.length) {
+          img.dataset["alt"] = rest.slice(1).join("|");
+          img.src = rest[0]!;
+        } else {
+          img.style.visibility = "hidden";
+        }
+      }}
+    />
+  );
 }
 
 /** Renders a header + string matrix as a sortable table. */
@@ -118,28 +147,55 @@ export function ReportPreview({
       const rows: NewFormatRow[] = buildNewFormat(lines, whNumbers, (asin, sku) =>
         mapping.imageCandidates(asin, sku)
       );
-      const matrix = rows.map((r) => [
-        r.whNo,
-        // The printed sheet shows a picture; here the useful fact is whether one
-        // was found at all, since a missing image is a picking problem.
-        r.imageCandidates.length > 0 ? "yes" : "—",
-        r.lineitemSku,
-        r.address1,
-        r.poId,
-        r.barcode,
-        String(r.quantity),
-        r.boxNo,
-      ]);
-      const units = rows.reduce((a, r) => a + r.quantity, 0);
+      const totals = newFormatTotals(rows);
+
+      // Rendered as a real table rather than through <Matrix>, because this sheet
+      // is not a grid of strings: it carries the product PICTURE, the WH No appears
+      // only on the first row of each Amazon warehouse, and a red rule separates
+      // one warehouse from the next. That is what the picker reads.
       return (
-        <Matrix
-          header={NEW_FORMAT_HEADER}
-          rows={matrix}
-          caption={
-            `${rows.length.toLocaleString()} New Format row(s), ${units.toLocaleString()} unit(s). ` +
-            `The printed sheet shows the product image; this table shows whether one was found.`
-          }
-        />
+        <>
+          <p className="count">
+            New Format: <strong>{totals.lines.toLocaleString()}</strong> line items —{" "}
+            <strong>{totals.units.toLocaleString()}</strong> units —{" "}
+            <strong>{totals.warehouses}</strong> WH nos — <strong>{totals.skus}</strong> SKUs
+          </p>
+          <div className="tbl-wrap nfprev" style={{ maxHeight: 620 }}>
+            <table className="dt nf">
+              <thead>
+                <tr>
+                  <th style={{ width: 70 }}>WH No</th>
+                  <th style={{ width: 86 }}>Image</th>
+                  <th>Lineitem SKU</th>
+                  <th style={{ width: 190 }}>Address 1</th>
+                  <th style={{ width: 110 }}>PO ID</th>
+                  <th style={{ width: 140 }}>Barcode</th>
+                  <th className="num" style={{ width: 80 }}>Quantity</th>
+                  <th style={{ width: 70 }}>Box No</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i} className={r.isWarehouseStart ? "nf-whstart" : undefined}>
+                    {/* Blank except on the first row of each warehouse — the
+                        builder already decides this, so the screen and the
+                        printed sheet cannot disagree. */}
+                    <td className="whn">{r.whNo}</td>
+                    <td>
+                      <NfImage candidates={r.imageCandidates} />
+                    </td>
+                    <td><strong>{r.lineitemSku}</strong></td>
+                    <td>{r.address1}</td>
+                    <td>{r.poId}</td>
+                    <td>{r.barcode}</td>
+                    <td className="num">{r.quantity}</td>
+                    <td>{r.boxNo}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       );
     }
 
