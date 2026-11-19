@@ -27,6 +27,8 @@
  * a single request. Run that first.
  */
 import { readFileSync, existsSync } from "node:fs";
+import { createRequire } from "node:module";
+const Papa = createRequire(import.meta.url)("papaparse");
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -46,6 +48,9 @@ const BYPASS = arg("bypass");
 const WHAT = arg("what", "all");
 const MARKET = arg("market", "").toUpperCase();
 const DRY = has("dry-run");
+/** An operator's own PO export, instead of the bundled sample. */
+const PO_FILE = arg("po-file");
+const PO_TYPE = arg("po-type", "Weekly");
 
 const fail = (msg) => {
   console.error(`error: ${msg}`);
@@ -131,7 +136,31 @@ function plan() {
   }
 
   if (WHAT === "all" || WHAT === "po") {
-    if (wantMarket("UK")) {
+    // An explicit --po-file wins over the bundled sample: this is the real path an
+    // operator's own Amazon export takes.
+    if (PO_FILE) {
+      if (!existsSync(PO_FILE)) fail(`--po-file not found: ${PO_FILE}`);
+      const text = readFileSync(PO_FILE, "utf8").replace(/^﻿/, "");
+      const parsedCsv = Papa.parse(text.trim(), { skipEmptyLines: true });
+      if (parsedCsv.errors?.length) {
+        const first = parsedCsv.errors[0];
+        fail(`CSV parse error at row ${first.row}: ${first.message}`);
+      }
+      const rows = parsedCsv.data.map((r) => r.map((c) => String(c ?? "")));
+      if (rows.length < 2) fail(`${PO_FILE} has no data rows.`);
+      items.push({
+        label: `PO from file`,
+        action: "putBatch",
+        rows: rows.length,
+        body: {
+          market: MARKET || "UK",
+          poType: PO_TYPE,
+          filename: PO_FILE.split(/[\/]/).pop(),
+          header: rows[0],
+          rows,
+        },
+      });
+    } else if (wantMarket("UK")) {
       const s = seed("po-uk-weekly");
       if (s) {
         items.push({
