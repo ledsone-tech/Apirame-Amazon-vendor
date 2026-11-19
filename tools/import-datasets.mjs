@@ -53,7 +53,7 @@ const fail = (msg) => {
 };
 
 if (!DRY && !API_URL) fail("--url is required (or pass --dry-run)");
-if (!["all", "po", "mapping", "box"].includes(WHAT)) fail(`--what must be all|po|mapping|box`);
+if (!["all", "po", "mapping", "box", "stock"].includes(WHAT)) fail(`--what must be all|po|mapping|box|stock`);
 if (MARKET && MARKET !== "UK" && MARKET !== "DE") fail("--market must be UK or DE");
 
 /** Reads a seed file, or returns null when it is absent. */
@@ -103,6 +103,30 @@ function plan() {
           },
         });
       }
+    }
+  }
+
+  if (WHAT === "all" || WHAT === "stock") {
+    for (const m of ["UK", "DE"]) {
+      if (!wantMarket(m)) continue;
+      const s = seed(`stock-${m.toLowerCase()}`);
+      if (!s) continue;
+      items.push({
+        label: `${m} stock snapshot`,
+        action: "putStockSnapshot",
+        rows: Object.keys(s.table ?? {}).length,
+        body: {
+          market: m,
+          table: s.table,
+          // The extract's own as-at label, not now: these figures were true when
+          // they were queried, and `isLive` false says they are a snapshot rather
+          // than a live read. Presenting them as live would be a lie the stock-age
+          // display would then repeat.
+          at: s.at,
+          isLive: false,
+          note: `imported extract (${s.at})`,
+        },
+      });
     }
   }
 
