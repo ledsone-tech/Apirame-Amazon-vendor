@@ -23,7 +23,17 @@ import { withInventoryQuery, normaliseSsl, INVENTORY_DSN_VAR } from "../../src/s
 const DSN =
   process.env[INVENTORY_DSN_VAR] ?? process.env.WLP_SOURCE_DB_URL ?? "";
 const have = DSN.trim() !== "";
-const env = { [INVENTORY_DSN_VAR]: DSN } as NodeJS.ProcessEnv;
+
+/**
+ * The real environment with the DSN overridden.
+ *
+ * It must be the whole environment, not just the DSN: the TLS settings
+ * (INVENTORY_DB_CA, INVENTORY_DB_SERVERNAME) are read from the same object, and an
+ * env containing only the DSN makes every connection fail closed on a missing
+ * certificate. Which is how the first run of this suite failed — correct behaviour,
+ * wrong test.
+ */
+const env = { ...process.env, [INVENTORY_DSN_VAR]: DSN } as NodeJS.ProcessEnv;
 
 describe("normaliseSsl", () => {
   it("replaces a verify-escalating sslmode with libpq-compatible require", () => {
