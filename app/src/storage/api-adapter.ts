@@ -16,7 +16,7 @@
  * never did, so `onStatus` reports every transition and the UI must show it. Never
  * claim a decision was saved without the server having said so.
  */
-import type { KeepCut, LineDecision, Market, PoType, Unit } from "@domain/types.js";
+import type { KeepCut, LineDecision, Market, PoType, StockSnapshot, Unit } from "@domain/types.js";
 import { supabase, accessToken } from "../supabase.js";
 import {
   DEFAULT_SETTINGS,
@@ -354,6 +354,87 @@ export class ApiAdapter implements StorageAdapter {
 
   async setBoxOverride(market: Market, correctSku: string, boxSize: string | null): Promise<void> {
     await this.call(`box:${correctSku}`, "setBoxOverride", { market, correctSku, boxSize });
+  }
+
+  // --- stock --------------------------------------------------------------
+
+  /**
+   * The most recent snapshot for the market.
+   *
+   * `fetched_at` and `is_live` come back exactly as stored, so a figure read an hour
+   * ago is labelled as an hour old and never redescribed as live. That matters more
+   * than it looks: the whole stock-routing rule rests on the operator being able to
+   * judge whether the numbers in front of them are current.
+   */
+  async getStock(market: Market): Promise<StockSnapshot | null> {
+    const head = await this.db()
+      .from("stock_snapshot")
+      .select("id, fetched_at, is_live, sku_count, source_note")
+      .eq("market", market)
+      .order("fetched_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (head.error) throw new ApiAdapterError(`Could not load stock: ${head.error.message}`, 500);
+    if (!head.data) return null;
+    const meta = head.data as {
+      id: number; fetched_at: string; is_live: boolean; sku_count: number;
+    };
+
+    // Paged: a real snapshot is a few thousand SKUs and PostgREST caps a response,
+    // so an unpaged read would silently return the first 1,000 and the dashboard
+    // would route the rest as "no stock record".
+    const PAGE = 1000;
+    const table: Record<string, number[]> = {};
+    for (let from = 0; ; from += PAGE) {
+      const page = await this.db()
+        .from("stock_snapshot_row")
+        .select("sku, slot_1, slot_2, slot_3, slot_4")
+        .eq("snapshot_id", meta.id)
+        .order("sku", { ascending: true })
+        .range(from, from + PAGE - 1);
+      if (page.error) throw new ApiAdapterError(`Could not load stock rows: ${page.error.message}`, 500);
+      const got = (page.data ?? []) as {
+        sku: string; slot_1: number | null; slot_2: number | null;
+        slot_3: number | null; slot_4: number | null;
+      }[];
+      for (const r of got) {
+        table[r.sku] = [r.slot_1 ?? 0, r.slot_2 ?? 0, r.slot_3 ?? 0, r.slot_4 ?? 0];
+      }
+      if (got.length < PAGE) break;
+    }
+
+    // A snapshot whose header says N SKUs but whose rows came back short is a
+    // partial read, and partial stock reads as "out of stock". Say so rather than
+    // quietly routing on it.
+    const loaded = Object.keys(table).length;
+    if (loaded !== meta.sku_count) {
+      this.onStatus({
+        state: "failed",
+        key: "stock",
+        message:
+          `Stock snapshot is incomplete: ${loaded} of ${meta.sku_count} SKUs loaded. ` +
+          `Refresh or re-import before approving anything.`,
+      });
+    }
+
+    return {
+      table,
+      at: meta.fetched_at,
+      // Never upgraded to true on read: the stored value is the claim that was made
+      // when it was fetched.
+      isLive: meta.is_live === true,
+    };
+  }
+
+  async putStock(market: Market, snapshot: StockSnapshot, note?: string): Promise<void> {
+    await this.call("stock", "putStockSnapshot", {
+      market,
+      table: snapshot.table,
+      at: snapshot.at,
+      isLive: snapshot.isLive,
+      ...(note === undefined ? {} : { note }),
+    });
   }
 
   // --- settings -----------------------------------------------------------

@@ -634,6 +634,133 @@ export async function setBoxOverride(
 }
 
 // ---------------------------------------------------------------------------
+// stock snapshots
+// ---------------------------------------------------------------------------
+
+/**
+ * Stores a stock snapshot for one market.
+ *
+ * A snapshot is a CACHE of the read-only inventory query, never a source of truth,
+ * and `is_live` plus `fetched_at` are stored exactly as given so a figure read an
+ * hour ago cannot later be presented as live.
+ *
+ * Append-only by design: each refresh inserts a new snapshot rather than replacing
+ * the last one, so "what did stock say when we approved Tuesday's packlist?" stays
+ * answerable. Reads take the most recent. `pruneStockSnapshots` keeps that from
+ * growing without limit.
+ */
+export async function putStockSnapshot(
+  db: Db,
+  user: AuthenticatedUser,
+  body: {
+    market: unknown;
+    table: unknown;
+    at?: unknown;
+    isLive?: unknown;
+    note?: unknown;
+    unmatchedCount?: unknown;
+  }
+) {
+  const m = market(body.market);
+  const table = (body.table ?? {}) as Record<string, unknown>;
+  const skus = Object.keys(table);
+  if (skus.length === 0) throw new StoreError(400, "table must contain at least one SKU.");
+  if (skus.length > 100_000) throw new StoreError(413, `Too many SKUs: ${skus.length}.`);
+
+  // `at` is the RETRIEVAL time, which may be well before now for an imported
+  // extract. An unparseable value falls back to now rather than being invented as
+  // something more flattering.
+  const at = (() => {
+    const d = new Date(String(body.at ?? ""));
+    return Number.isFinite(d.getTime()) ? d.toISOString() : new Date().toISOString();
+  })();
+
+  const ins = await db
+    .from("stock_snapshot")
+    .insert({
+      market: m,
+      fetched_at: at,
+      is_live: body.isLive === true,
+      sku_count: skus.length,
+      unmatched_sku_count: Math.max(0, Math.trunc(Number(body.unmatchedCount ?? 0)) || 0),
+      source_note: body.note === undefined || body.note === null ? null : String(body.note).slice(0, 500),
+      requested_by: user.id,
+    })
+    .select("id")
+    .single();
+
+  if (ins.error || !ins.data) {
+    throw new StoreError(500, `Could not store the snapshot: ${ins.error?.message ?? "no row"}`);
+  }
+  const snapshotId = Number((ins.data as { id: number }).id);
+
+  const rows = skus.map((sku) => {
+    const v = table[sku];
+    const slots = Array.isArray(v) ? v : [];
+    const n = (i: number) => {
+      const x = Math.trunc(Number(slots[i]));
+      return Number.isFinite(x) ? x : null;
+    };
+    return {
+      snapshot_id: snapshotId,
+      sku: sku.trim().toUpperCase(),
+      slot_1: n(0),
+      slot_2: n(1),
+      slot_3: n(2),
+      slot_4: n(3),
+    };
+  });
+
+  const CHUNK = 1000;
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    const { error } = await db.from("stock_snapshot_row").insert(rows.slice(i, i + CHUNK));
+    if (error) {
+      // A half-written snapshot would read as "these SKUs are out of stock", which
+      // is the worst possible way to fail. Remove it entirely; rows cascade.
+      await db.from("stock_snapshot").delete().eq("id", snapshotId);
+      throw new StoreError(
+        500,
+        `Snapshot failed at SKU ${i + 1} and was discarded entirely: ${error.message}`
+      );
+    }
+  }
+
+  await pruneStockSnapshots(db, m);
+  return { snapshotId: String(snapshotId), skuCount: rows.length, at, isLive: body.isLive === true };
+}
+
+/** How many snapshots per market to keep. Enough to answer "what did it say then?". */
+export const SNAPSHOT_RETENTION = 20;
+
+/**
+ * Drops the oldest snapshots beyond the retention limit.
+ *
+ * A stock snapshot is thousands of rows and every refresh adds one, so without this
+ * the table grows for as long as the dashboard is used. Deleting the snapshot
+ * cascades to its rows.
+ */
+export async function pruneStockSnapshots(db: Db, m: "UK" | "DE"): Promise<number> {
+  const keep = await db
+    .from("stock_snapshot")
+    .select("id")
+    .eq("market", m)
+    .order("fetched_at", { ascending: false })
+    .limit(SNAPSHOT_RETENTION);
+  if (keep.error || !keep.data) return 0;
+
+  const keepIds = (keep.data as { id: number }[]).map((r) => Number(r.id));
+  if (keepIds.length < SNAPSHOT_RETENTION) return 0;
+
+  const del = await db
+    .from("stock_snapshot")
+    .delete()
+    .eq("market", m)
+    .not("id", "in", `(${keepIds.join(",")})`)
+    .select("id");
+  return del.data ? (del.data as unknown[]).length : 0;
+}
+
+// ---------------------------------------------------------------------------
 // settings — the one genuinely per-user record
 // ---------------------------------------------------------------------------
 
@@ -683,6 +810,9 @@ export const ACTION_ROLE: Record<string, "viewer" | "operator" | "admin"> = {
   setFcDecision: "operator",
   setMappingOverride: "operator",
   setBoxOverride: "operator",
+  // A stock snapshot is reference data, not an operational decision, and refreshing
+  // it changes no quantity. An operator refreshes; a viewer may too.
+  putStockSnapshot: "viewer",
   putSettings: "viewer",
 };
 
@@ -698,5 +828,6 @@ export const ACTIONS: Record<string, Handler> = {
   setFcDecision: setFcDecision as Handler,
   setMappingOverride: setMappingOverride as Handler,
   setBoxOverride: setBoxOverride as Handler,
+  putStockSnapshot: putStockSnapshot as Handler,
   putSettings: putSettings as Handler,
 };

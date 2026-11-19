@@ -6,6 +6,7 @@ import { EditLineSheet } from "./components/EditLineSheet.js";
 import { WholeMapping } from "./components/WholeMapping.js";
 import { StockCheck } from "./components/StockCheck.js";
 import { SaveIndicator } from "./components/SaveIndicator.js";
+import { StockAge } from "./components/StockAge.js";
 import type { Market, PoType } from "@domain/types.js";
 
 type Tab = "edit" | "map" | "stock";
@@ -74,7 +75,12 @@ export function App() {
               ? `${state.batchMeta.filename} — ${state.batchMeta.lineCount} lines, loaded as-is`
               : "No PO loaded"}
             {state.mappingSheet ? ` · mapping ${state.mappingSheet.rows.length} rows` : " · no mapping"}
-            {state.stock ? ` · stock ${state.stock.at}` : " · no stock"}
+          </div>
+          {/* The stock date is a requirement (PDF S9), and since stock became
+              persistent `at` is an ISO timestamp. StockAge renders when, how and
+              how old, and flags a stale snapshot. */}
+          <div className="file" style={{ marginTop: 4 }}>
+            <StockAge stock={state.stock} />
           </div>
         </div>
 

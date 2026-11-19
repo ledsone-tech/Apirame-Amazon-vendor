@@ -12,7 +12,7 @@
  *   D1 — decisions are keyed by `batchId#rowOrdinal`, never `PO|ASIN`.
  *   D7 — Keep/Cut is keyed by `(batchId, fcCode)`, never by the FC alone.
  */
-import type { KeepCut, LineDecision, Market, PoType } from "@domain/types.js";
+import type { KeepCut, LineDecision, Market, PoType, StockSnapshot } from "@domain/types.js";
 
 export interface BatchMeta {
   readonly id: string;
@@ -101,6 +101,20 @@ export interface StorageAdapter {
   getBoxOverrides(market: Market): Promise<Record<string, string>>;
   setBoxOverride(market: Market, correctSku: string, boxSize: string | null): Promise<void>;
 
+  // --- stock ----------------------------------------------------------------
+  /**
+   * The most recent stock snapshot for the market, or null.
+   *
+   * Stock used to live only in React state, so Stock Check emptied itself on every
+   * page refresh and an operator had to re-import before they could do anything.
+   * There was a `stock_snapshot` table in the schema the whole time, unused.
+   *
+   * A snapshot carries its own `at` and `isLive`, and both are stored, because a
+   * figure read from the database an hour ago must never be presented as live.
+   */
+  getStock(market: Market): Promise<StockSnapshot | null>;
+  putStock(market: Market, snapshot: StockSnapshot, note?: string): Promise<void>;
+
   // --- settings -------------------------------------------------------------
   getSettings(): Promise<Settings>;
   putSettings(s: Settings): Promise<void>;
@@ -123,6 +137,7 @@ const K = {
   fcDecisions: (b: string) => `v2.decisions.fc.${b}`,
   mappingOverrides: (m: Market) => `v2.override.mapping.${m}`,
   boxOverrides: (m: Market) => `v2.override.box.${m}`,
+  stock: (m: Market) => `v2.stock.${m}`,
   settings: "v2.settings",
 } as const;
 
@@ -228,6 +243,17 @@ export class LocalStorageAdapter implements StorageAdapter {
     if (boxSize === null) delete all[key];
     else all[key] = boxSize;
     write(K.boxOverrides(market), all);
+  }
+
+  async getStock(market: Market): Promise<StockSnapshot | null> {
+    return read<StockSnapshot | null>(K.stock(market), null);
+  }
+  async putStock(market: Market, snapshot: StockSnapshot): Promise<void> {
+    // `isLive` is stored as given and NOT forced to false here. The snapshot was
+    // live when it was fetched; whether it is still fresh is the `at` label's job,
+    // and rewriting the flag on save would lose the distinction between a figure
+    // that came from the database and one typed in from a spreadsheet.
+    write(K.stock(market), snapshot);
   }
 
   async getSettings(): Promise<Settings> {
