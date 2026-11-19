@@ -63,9 +63,14 @@ for f in "$REPO"/supabase/migrations/*.sql; do
   "$PGBIN/psql$EXE" -v ON_ERROR_STOP=1 -q -f "$f"
 done
 
-echo "==> constraint checks"
-"$PGBIN/psql$EXE" -f "$REPO/supabase/verify/01_constraint_checks.sql" 2>&1 \
-  | grep -vE "^INSERT 0 |^SET$|^CREATE"
+# Every check file except the auth stub, which has already been applied above.
+# Added as a loop so a new probe file is picked up without editing this script.
+for f in "$REPO"/supabase/verify/[0-9]*.sql; do
+  case "$(basename "$f")" in 00_*) continue ;; esac
+  echo "==> $(basename "$f")"
+  "$PGBIN/psql$EXE" -f "$f" 2>&1 \
+    | grep -vE "^INSERT 0 |^SET$|^CREATE|^DO$|^BEGIN$|^ROLLBACK$|^DELETE [0-9]|^UPDATE [0-9]"
+done
 
 echo
 echo "==> done. Cluster destroyed."

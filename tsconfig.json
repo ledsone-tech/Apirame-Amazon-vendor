@@ -21,6 +21,9 @@
     // the `@domain` alias in vite.config.ts / vitest.config.ts.
     "paths": { "@domain/*": ["./src/domain/*"] }
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "tests/**/*.tsx", "tools/**/*.ts", "app/src/**/*.ts", "app/src/**/*.tsx"],
+  // `api/**` holds the Vercel Functions. Without it they are shipped untypechecked,
+  // which is the worst place to find a type error: a serverless cold start in front
+  // of an operator.
+  "include": ["src/**/*.ts", "api/**/*.ts", "tests/**/*.ts", "tests/**/*.tsx", "tools/**/*.ts", "app/src/**/*.ts", "app/src/**/*.tsx"],
   "exclude": ["node_modules", "evidence"]
 }
