@@ -18,7 +18,8 @@
     "build": "vite build --config app/vite.config.ts",
     "preview": "vite preview --config app/vite.config.ts",
     "typecheck:app": "tsc --noEmit -p app/tsconfig.json",
-    "seed": "node tools/build-seed.mjs"
+    "seed": "node tools/build-seed.mjs",
+    "test:remote": "vitest run --config vitest.remote.config.ts"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

@@ -19,7 +19,11 @@ export default defineConfig({
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
     // Performance tests are excluded from the default run: they are measurements,
     // not assertions, and their timings are machine-dependent.
-    exclude: ["node_modules/**", "tests/performance/**"],
+    // `tests/remote/**` talks to the real Supabase project and needs live keys, so
+    // it is opt-in via `npm run test:remote`. Including it here would make a green
+    // `npm test` depend on network and credentials, and go quietly green by
+    // skipping when they are absent - which is the same as lying.
+    exclude: ["node_modules/**", "tests/performance/**", "tests/remote/**"],
     testTimeout: 30_000,
     hookTimeout: 60_000,
     reporters: ["default"],

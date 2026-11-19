@@ -5,6 +5,7 @@ import { unresolvedDecisionIds } from "@domain/policy/policies.js";
 import { EditLineSheet } from "./components/EditLineSheet.js";
 import { WholeMapping } from "./components/WholeMapping.js";
 import { StockCheck } from "./components/StockCheck.js";
+import { SaveIndicator } from "./components/SaveIndicator.js";
 import type { Market, PoType } from "@domain/types.js";
 
 type Tab = "edit" | "map" | "stock";
@@ -78,6 +79,8 @@ export function App() {
         </div>
 
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+          {/* Who is signed in, and whether the last write actually landed. */}
+          <SaveIndicator />
           <div className="seg" aria-label="Market">
             {(["UK", "DE"] as Market[]).map((m) => (
               <button

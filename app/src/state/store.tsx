@@ -37,8 +37,49 @@ import {
   type StoredBatch,
   type StoredSheet,
 } from "../storage/adapter.js";
+import { ApiAdapter, type SaveStatus } from "../storage/api-adapter.js";
+import { isSupabaseConfigured } from "../supabase.js";
 
-const adapter: StorageAdapter = new LocalStorageAdapter();
+/**
+ * Which store the dashboard is talking to.
+ *
+ * `ApiAdapter` when the build has Supabase configuration, so decisions are central
+ * and two staff members see the same state. `LocalStorageAdapter` otherwise, so the
+ * dashboard still runs standalone — but that fallback is announced on screen by
+ * `RequireStaff`, because an operator must never believe a decision is shared when
+ * it is only in their own browser.
+ *
+ * The choice is made ONCE, at module load, and deliberately not per call: a store
+ * that silently changed identity mid-session would move an operator's decisions
+ * somewhere they could not find them.
+ *
+ * `latestSaveStatus` is where ApiAdapter's saving / saved / failed / conflict
+ * transitions land, so the UI can show the truth about a write instead of assuming
+ * it worked — the one thing LocalStorage never had to admit.
+ */
+let latestSaveStatus: SaveStatus | null = null;
+const saveStatusListeners = new Set<(s: SaveStatus) => void>();
+
+export function onSaveStatus(fn: (s: SaveStatus) => void): () => void {
+  saveStatusListeners.add(fn);
+  return () => saveStatusListeners.delete(fn);
+}
+
+export function lastSaveStatus(): SaveStatus | null {
+  return latestSaveStatus;
+}
+
+function publishSaveStatus(s: SaveStatus): void {
+  latestSaveStatus = s;
+  for (const fn of saveStatusListeners) fn(s);
+}
+
+const adapter: StorageAdapter = isSupabaseConfigured()
+  ? new ApiAdapter(publishSaveStatus)
+  : new LocalStorageAdapter();
+
+/** Shown in the header so it is never a guess which store is in use. */
+export const STORAGE_MODE: "central" | "local" = adapter.kind === "api" ? "central" : "local";
 
 export interface AppState {
   readonly ready: boolean;
