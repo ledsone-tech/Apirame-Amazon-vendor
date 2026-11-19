@@ -37,8 +37,49 @@ import {
   type StoredBatch,
   type StoredSheet,
 } from "../storage/adapter.js";
+import { ApiAdapter, type SaveStatus } from "../storage/api-adapter.js";
+import { isSupabaseConfigured } from "../supabase.js";
 
-const adapter: StorageAdapter = new LocalStorageAdapter();
+/**
+ * Which store the dashboard is talking to.
+ *
+ * `ApiAdapter` when the build has Supabase configuration, so decisions are central
+ * and two staff members see the same state. `LocalStorageAdapter` otherwise, so the
+ * dashboard still runs standalone — but that fallback is announced on screen by
+ * `RequireStaff`, because an operator must never believe a decision is shared when
+ * it is only in their own browser.
+ *
+ * The choice is made ONCE, at module load, and deliberately not per call: a store
+ * that silently changed identity mid-session would move an operator's decisions
+ * somewhere they could not find them.
+ *
+ * `latestSaveStatus` is where ApiAdapter's saving / saved / failed / conflict
+ * transitions land, so the UI can show the truth about a write instead of assuming
+ * it worked — the one thing LocalStorage never had to admit.
+ */
+let latestSaveStatus: SaveStatus | null = null;
+const saveStatusListeners = new Set<(s: SaveStatus) => void>();
+
+export function onSaveStatus(fn: (s: SaveStatus) => void): () => void {
+  saveStatusListeners.add(fn);
+  return () => saveStatusListeners.delete(fn);
+}
+
+export function lastSaveStatus(): SaveStatus | null {
+  return latestSaveStatus;
+}
+
+function publishSaveStatus(s: SaveStatus): void {
+  latestSaveStatus = s;
+  for (const fn of saveStatusListeners) fn(s);
+}
+
+const adapter: StorageAdapter = isSupabaseConfigured()
+  ? new ApiAdapter(publishSaveStatus)
+  : new LocalStorageAdapter();
+
+/** Shown in the header so it is never a guess which store is in use. */
+export const STORAGE_MODE: "central" | "local" = adapter.kind === "api" ? "central" : "local";
 
 export interface AppState {
   readonly ready: boolean;
@@ -145,7 +186,8 @@ export interface StoreApi {
   setFcDecision(fcCode: string, k: KeepCut | null): Promise<void>;
   setMappingOverride(asin: string, o: MappingOverrideRecord | null): Promise<void>;
   setBoxOverride(correctSku: string, boxSize: string | null): Promise<void>;
-  setStock(s: StockSnapshot | null): void;
+  /** `note` records where the figures came from, e.g. an import or a live refresh. */
+  setStock(s: StockSnapshot | null, note?: string): void;
   notify(msg: string | null): void;
   fail(msg: string | null): void;
 }
@@ -169,7 +211,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let completed = false;
     (async () => {
       try {
-        const [batch, mappingSheet, boxSheet, mappingOverrides, boxOverrides, settings] =
+        const [batch, mappingSheet, boxSheet, mappingOverrides, boxOverrides, settings, storedStock] =
           await Promise.all([
             adapter.getBatch(state.market, state.poType),
             adapter.getMappingSheet(state.market),
@@ -177,6 +219,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             adapter.getMappingOverrides(state.market),
             adapter.getBoxOverrides(state.market),
             adapter.getSettings(),
+            // Stock is loaded here rather than left to a refresh. It used to live
+            // only in React state, so Stock Check emptied itself on every reload and
+            // every line read as "no stock record" until somebody re-imported.
+            adapter.getStock(state.market),
           ]);
         const batchId = batch?.id ?? "";
         const [lineDecisions, fcDecisions] = batchId
@@ -201,6 +247,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             settings,
             lineDecisions,
             fcDecisions,
+            stock: storedStock,
           },
         });
 
@@ -213,7 +260,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           hasBatch: !!batch,
           hasMapping: !!mappingSheet,
           hasBox: !!boxSheet,
-          hasStock: false,
+          // Was hard-coded false, which made sample stock overwrite whatever was
+          // stored every time the page loaded. Now that stock is persisted, a stored
+          // snapshot is an operator's own data and must not be replaced.
+          hasStock: !!storedStock,
         });
         if (cancelled || !seed.notes.length) return;
         if (seed.batch) {
@@ -496,7 +546,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         dispatch({ type: "boxOverrides", overrides: next });
       },
 
-      setStock: (s) => dispatch({ type: "stock", stock: s }),
+      setStock: (s, note) => {
+        dispatch({ type: "stock", stock: s });
+        // Persisted so Stock Check survives a refresh. Optimistic on screen, but a
+        // failure is reported rather than swallowed: the figures would then be in
+        // this tab only, and the next reload would quietly lose them.
+        if (s) {
+          void adapter
+            .putStock(state.market, s, note)
+            .catch((e) =>
+              dispatch({
+                type: "error",
+                error:
+                  `Stock is shown here but was NOT saved centrally (${describe(e)}). ` +
+                  `It will be lost on reload.`,
+              })
+            );
+        }
+      },
       notify: (msg) => dispatch({ type: "notice", notice: msg }),
       fail: (msg) => dispatch({ type: "error", error: msg }),
     };

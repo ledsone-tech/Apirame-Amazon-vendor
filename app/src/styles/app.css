@@ -137,8 +137,16 @@ header.app h1 {
 }
 .btn-clear:hover { text-decoration: underline; }
 
+/* `input:not([type])` matters: a CSS attribute selector matches the ATTRIBUTE, not
+   the DOM property, so `input[type="text"]` does NOT match `<input />` written
+   without an explicit type - even though the browser treats it as text. Such a
+   field rendered with no border at all and read as a label, which is exactly how
+   the manual "Add a mapping" fields shipped looking un-typeable.
+   `email`/`password`/`tel`/`url` are listed for the same reason. */
 input[type="search"], input[type="text"], input[type="number"],
-input[type="date"], select, textarea {
+input[type="date"], input[type="email"], input[type="password"],
+input[type="tel"], input[type="url"], input:not([type]),
+select, textarea {
   font: inherit;
   color: var(--ink);
   background: var(--bg);
@@ -484,3 +492,87 @@ details.cols label { display: block; padding: 2px 0; }
 @media (max-width: 800px) {
   .bsgrid { grid-template-columns: 1fr; }
 }
+
+/* ---------------------------------------------------------------------------
+   Sign-in and the save-status indicator.
+
+   Uses the same tokens as the rest of the dashboard (--bg, --panel, --line,
+   --muted) so the login screen is recognisably the same application rather
+   than a bolted-on gate.
+   --------------------------------------------------------------------------- */
+.auth-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--bg);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  background: var(--panel, #fff);
+  border: 1px solid var(--line, #d0d7de);
+  border-radius: 10px;
+}
+
+.auth-card h1 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+
+.auth-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+
+.auth-card input {
+  padding: 8px 10px;
+  font: inherit;
+  border: 1px solid var(--line, #d0d7de);
+  border-radius: 6px;
+  background: var(--bg, #fff);
+  color: inherit;
+}
+
+.auth-card button[type="submit"] {
+  margin-top: 4px;
+  padding: 9px 14px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.auth-card button[type="submit"]:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-note {
+  margin: 0;
+  font-size: 0.78rem;
+}
+
+/* Save state. `failed` and `conflict` must not be quiet: the whole point is that
+   an operator is never told a decision was saved when it was not. */
+.savebar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.savebar-saving { background: #fef7e0; color: #7a5b00; }
+.savebar-saved { background: #e6f4ea; color: #1b5e20; }
+.savebar-failed,
+.savebar-conflict { background: #fce8e6; color: #a50e0e; font-weight: 600; }

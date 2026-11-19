@@ -15,8 +15,12 @@ import { describe, expect, it } from "vitest";
 import {
   redactDsn,
   withInventoryQuery,
+  inventoryTls,
   InventoryConfigError,
   INVENTORY_DSN_VAR,
+  INVENTORY_CA_VAR,
+  INVENTORY_SERVERNAME_VAR,
+  INVENTORY_INSECURE_VAR,
 } from "../../src/server/db.js";
 
 const SECRET_USER = "stockreader";
@@ -88,6 +92,66 @@ describe("a missing DSN fails closed", () => {
       {} as NodeJS.ProcessEnv
     ).catch(() => {});
     expect(ran).toBe(false);
+  });
+});
+
+describe("TLS is verified, not merely encrypted", () => {
+  const PEM = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n";
+
+  it("refuses to connect when no certificate is configured", () => {
+    // The replica's certificate is self-signed and the DSN names an IP, so nothing
+    // verifies out of the box. The old answer was `rejectUnauthorized: false`, which
+    // encrypts the transport but authenticates nothing — anything able to intercept
+    // the route could present its own certificate and read the database password.
+    // Failing closed is the only safe default.
+    expect(() => inventoryTls({} as NodeJS.ProcessEnv)).toThrow(InventoryConfigError);
+    expect(() => inventoryTls({} as NodeJS.ProcessEnv)).toThrow(/INVENTORY_DB_CA/);
+  });
+
+  it("pins the certificate and VERIFIES it when the PEM is supplied", () => {
+    const tls = inventoryTls({
+      [INVENTORY_CA_VAR]: PEM,
+      [INVENTORY_SERVERNAME_VAR]: "vmi3472748.contaboserver.net",
+    } as NodeJS.ProcessEnv);
+
+    expect(tls.mode).toBe("pinned-ca");
+    expect(tls.ssl.rejectUnauthorized).toBe(true);
+    // Trimmed, because an env var routinely arrives with trailing whitespace and a
+    // stray newline must not stop the certificate parsing.
+    expect(tls.ssl.ca).toBe(PEM.trim());
+    expect(String(tls.ssl.ca)).toContain("BEGIN CERTIFICATE");
+    // Required because the connection dials an IP: Node checks identity against the
+    // name it dialled, which can never match a DNS-named certificate.
+    expect(tls.ssl.servername).toBe("vmi3472748.contaboserver.net");
+  });
+
+  it("rejects a CA value that is not a certificate", () => {
+    expect(() =>
+      inventoryTls({ [INVENTORY_CA_VAR]: "not a pem" } as NodeJS.ProcessEnv)
+    ).toThrow(/not a PEM certificate/);
+  });
+
+  it("the insecure mode needs an explicit opt-in and cannot happen by omission", () => {
+    // Reachable only when asked for by name, and never as a fallback from a missing
+    // variable. Development only.
+    expect(() =>
+      inventoryTls({ [INVENTORY_INSECURE_VAR]: "false" } as NodeJS.ProcessEnv)
+    ).toThrow(InventoryConfigError);
+
+    const tls = inventoryTls({ [INVENTORY_INSECURE_VAR]: "true" } as NodeJS.ProcessEnv);
+    expect(tls.mode).toBe("insecure-no-verify");
+    expect(tls.ssl.rejectUnauthorized).toBe(false);
+  });
+
+  it("a pinned CA wins over the insecure flag", () => {
+    // So that a stray INVENTORY_DB_TLS_INSECURE left in an environment cannot
+    // downgrade a properly configured deployment.
+    const tls = inventoryTls({
+      [INVENTORY_CA_VAR]: PEM,
+      [INVENTORY_INSECURE_VAR]: "true",
+    } as NodeJS.ProcessEnv);
+    expect(tls.mode).toBe("pinned-ca");
+    expect(tls.ssl.rejectUnauthorized).toBe(true);
   });
 });
 

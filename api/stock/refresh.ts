@@ -45,10 +45,15 @@ interface RefreshBody {
   readonly skus?: unknown;
 }
 
-export default async function handler(req: Request): Promise<Response> {
-  if (req.method !== "POST") {
-    return json({ error: "Use POST." }, 405);
-  }
+/**
+ * Named `POST` export, not `export default`.
+ *
+ * A default export on Vercel's Node runtime means the `(req, res) => void`
+ * signature, and a Response returned from it is ignored - the request then hangs
+ * until the 300s timeout rather than failing fast. Named method exports use the Web
+ * fetch signature and give method routing for free.
+ */
+export async function POST(req: Request): Promise<Response> {
 
   // --- 1. who is calling? -------------------------------------------------
   let user;

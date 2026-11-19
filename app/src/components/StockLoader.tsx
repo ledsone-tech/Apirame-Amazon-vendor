@@ -59,11 +59,14 @@ export function StockLoader() {
         at?: string;
         unmatched?: string[];
       };
-      store.setStock({
-        table: body.table,
-        at: body.at ?? new Date().toLocaleString(),
-        isLive: true,
-      });
+      store.setStock(
+        {
+          table: body.table,
+          at: body.at ?? new Date().toISOString(),
+          isLive: true,
+        },
+        "live refresh from the inventory replica"
+      );
       store.notify(
         `Live stock loaded for ${Object.keys(body.table).length} SKUs` +
           (body.unmatched?.length ? ` · ${body.unmatched.length} SKU(s) not found in inventory` : "")
@@ -101,11 +104,17 @@ export function StockLoader() {
       store.fail(`No stock rows recognised in ${source}. Expected: SKU, ${labels.join(", ")}, Unit 18.`);
       return;
     }
-    store.setStock({
-      table,
-      at: `${source} (imported ${new Date().toLocaleString()})`,
-      isLive: false,
-    });
+    store.setStock(
+      {
+        table,
+        // An ISO timestamp, because `at` is now stored in stock_snapshot.fetched_at
+        // and read back for the age display. The file name moves to the note, where
+        // it belongs: it says WHERE the figures came from, not WHEN.
+        at: new Date().toISOString(),
+        isLive: false,
+      },
+      `imported from ${source}`
+    );
     store.notify(
       `Imported stock for ${Object.keys(table).length} SKUs from ${source}` +
         (skipped ? ` (${skipped} row(s) skipped)` : "")
