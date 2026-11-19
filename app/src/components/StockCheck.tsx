@@ -246,6 +246,8 @@ export function StockCheck() {
                   void store.setLineDecision(r.identity, {
                     ...state.lineDecisions[r.identity],
                     warehouseManual: v === "auto" ? null : (v as Unit),
+                  }).catch(() => {
+                    /* the store reverts the control and shows the reason */
                   });
                 }}
               >
@@ -280,6 +282,8 @@ export function StockCheck() {
                   void store.setLineDecision(r.identity, {
                     ...state.lineDecisions[r.identity],
                     sendQty: n === null || !Number.isFinite(n) ? null : n,
+                  }).catch(() => {
+                    /* the store reverts the control and shows the reason */
                   });
                 }}
               />

@@ -167,7 +167,9 @@ export function EditLineSheet() {
             <button
               className="btn-clear"
               onClick={() => {
-                for (const fc of Object.keys(state.fcDecisions)) void store.setFcDecision(fc, null);
+                for (const fc of Object.keys(state.fcDecisions)) void store.setFcDecision(fc, null).catch(() => {
+                    /* the store reverts the control and shows the reason */
+                  });
               }}
             >
               Reset {Object.keys(state.fcDecisions).length} override(s)
@@ -226,7 +228,9 @@ export function EditLineSheet() {
                           value={override ?? "auto"}
                           onChange={(e) => {
                             const v = e.target.value;
-                            void store.setFcDecision(code, v === "auto" ? null : (v as "keep" | "cut"));
+                            void store.setFcDecision(code, v === "auto" ? null : (v as "keep" | "cut")).catch(() => {
+                    /* the store reverts the control and shows the reason */
+                  });
                           }}
                         >
                           <option value="auto">
