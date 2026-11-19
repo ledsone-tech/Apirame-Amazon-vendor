@@ -201,6 +201,74 @@ describe.skipIf(!haveKeys)("central persistence against the live project", () =>
     expect((cut.data as { send_qty: number }).send_qty).toBe(0);
   });
 
+  it("a partial edit MERGES — changing one field must not erase the other", async () => {
+    // THE BUG THIS PINS. Editing a Send Qty sent only `sendQty`; the omitted
+    // `warehouseManual` was written as NULL, erasing a warehouse override the
+    // operator had set minutes earlier. The screen kept showing "Unit 3 (manual)"
+    // from its own copy, so the loss was invisible — and the extra write pushed
+    // the row's version up, which then surfaced as a phantom
+    // "changed by someone else" conflict with nobody else present.
+    await setLineDecision(db, alice, {
+      identity: `${batchId}#2`,
+      decision: { sendQty: null, warehouseManual: "Unit 3" },
+    });
+
+    let read = await db
+      .from("line_decision")
+      .select("send_qty, warehouse_manual, version, po_line!inner(row_ordinal, batch_id)")
+      .eq("po_line.batch_id", batchId)
+      .eq("po_line.row_ordinal", 2)
+      .single();
+    expect((read.data as { warehouse_manual: string }).warehouse_manual).toBe("Unit 3");
+
+    // Now change ONLY the quantity, exactly as the Send Qty editor does.
+    await setLineDecision(db, alice, {
+      identity: `${batchId}#2`,
+      decision: { sendQty: 9 },
+      expectedVersion: (read.data as { version: number }).version,
+    });
+
+    read = await db
+      .from("line_decision")
+      .select("send_qty, warehouse_manual, po_line!inner(row_ordinal, batch_id)")
+      .eq("po_line.batch_id", batchId)
+      .eq("po_line.row_ordinal", 2)
+      .single();
+    const row = read.data as { send_qty: number; warehouse_manual: string | null };
+
+    expect(row.send_qty).toBe(9);
+    // The whole point: the warehouse survives a quantity edit.
+    expect(row.warehouse_manual, "a quantity edit must not erase the warehouse").toBe("Unit 3");
+  });
+
+  it("an EXPLICIT null still clears a field", async () => {
+    // Merging must not make a field unclearable: "return this line to Auto" is a
+    // real operator action and is sent as an explicit null.
+    const before = await db
+      .from("line_decision")
+      .select("version, po_line!inner(row_ordinal, batch_id)")
+      .eq("po_line.batch_id", batchId)
+      .eq("po_line.row_ordinal", 2)
+      .single();
+
+    await setLineDecision(db, alice, {
+      identity: `${batchId}#2`,
+      decision: { warehouseManual: null },
+      expectedVersion: (before.data as { version: number }).version,
+    });
+
+    const read = await db
+      .from("line_decision")
+      .select("warehouse_manual, send_qty, po_line!inner(row_ordinal, batch_id)")
+      .eq("po_line.batch_id", batchId)
+      .eq("po_line.row_ordinal", 2)
+      .single();
+    const row = read.data as { warehouse_manual: string | null; send_qty: number | null };
+    expect(row.warehouse_manual).toBeNull();
+    // ...and clearing one field leaves the other alone.
+    expect(row.send_qty).toBe(9);
+  });
+
   it("returns a line to Auto by storing null, which is not the same as 0", async () => {
     const before = await db
       .from("line_decision")

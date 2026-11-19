@@ -92,6 +92,21 @@ export class ApiAdapter implements StorageAdapter {
     if (!res.ok) {
       const message = String(payload.error ?? `The change could not be saved (HTTP ${res.status}).`);
       const conflict = payload.conflict === true || res.status === 409;
+      // On a conflict the server sends the row AS IT NOW STANDS. Adopting its
+      // version means the operator's next attempt succeeds instead of failing
+      // forever against a number this client can never reach on its own.
+      if (conflict && payload.current && typeof payload.current === "object") {
+        const cur = payload.current as { version?: unknown };
+        if (typeof cur.version === "number") {
+          if (key.startsWith("line:")) this.lineVersions.set(key.slice(5), cur.version);
+          else if (key.startsWith("fc:")) {
+            for (const k of this.fcVersions.keys()) {
+              if (k.endsWith(`#${key.slice(3)}`)) this.fcVersions.set(k, cur.version);
+            }
+          }
+        }
+      }
+
       this.onStatus({
         state: conflict ? "conflict" : "failed",
         key,
