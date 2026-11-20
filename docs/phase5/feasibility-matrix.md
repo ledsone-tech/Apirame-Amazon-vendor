@@ -92,11 +92,12 @@ reserved for a future authorised API.
 2026-08-16 and would falsely flag everything older). Last-sale date, days-without-sales,
 UK filter, and the three distinct states (`CONFIRMED_ZERO` / `NO_SALES_DATA` /
 `INSUFFICIENT_HISTORY` — **144 ASINs are in the third state today**).
-**Blocked:** stock value (RC1).
-**Risk to retire first:** the ASIN→stock bridge reaches only **150 of 792** ASINs through a
-naive `listings.sku` join. The dashboard's own mapping + pack decomposition is the correct
-bridge; measuring its true coverage is the first Phase 5B task and could move this verdict
-either way.
+**Blocked:** stock value is now **MODELLED** rather than blocked (RC1, partly resolved).
+**Risk RETIRED 2026-11-20.** The ASIN→stock bridge was measured through the real
+`stockQuerySkus()` decomposition: **1,112 of 1,115 Vendor ASINs (99.7%) reach a correct SKU**,
+and **774 of 1,053 component SKUs (73.5%) reach a stock record** — against 150 via the naive
+`listings.sku` join, a **5.2× improvement**. Module 2 is viable. The 26.5% with no stock record
+report *stock unknown*, never zero.
 
 ### Module 3 — Returns · PARTIAL
 **Works:** return quantity, return % (numerator and denominator from the same rows of the same
@@ -220,7 +221,7 @@ rebuilt after a business answer arrives.
 
 | Order | Work | Why first |
 |---|---|---|
-| 1 | Module 10 foundation + **mapping-bridge coverage measurement** | Everything else sits on it; the bridge measurement can still change Modules 2/5/8 |
+| 1 | Module 10 foundation + ~~mapping-bridge coverage measurement~~ | Everything else sits on it. **Bridge measured 2026-11-20 — 99.7% ASIN, 73.5% stock; risk retired, Module 2 confirmed viable.** Migrations `0005`/`0006` built and validated. |
 | 2 | Module 8 Sales Analytics | 95% feasible, zero open questions, highest immediate value |
 | 3 | Modules 3 + 5 Returns | Same table, structurally safe metric, 4.90% baseline verified |
 | 4 | Module 2 No-Sales | Needs the bridge from step 1 |

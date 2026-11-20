@@ -129,24 +129,33 @@ from shipped units.
 | **Stock value** | **BLOCKED — no cost column exists** (see §5). Quantity only. |
 | **Completeness** | **PARTIAL** — the alert is computable; the money column is not |
 
-**Verified probe (2026-11-20), using a naive `listings.sku` bridge:**
+**Bridge measurement (2026-11-20) — MEASURED, risk retired.** Both bridges were run over the
+same 1,115 Vendor ASINs, against the same four UK warehouses (33 F2&F3, 1 Unit 3, 8 Unit 4,
+6 Unit 18), using the real `stockQuerySkus()` from `src/domain/inventory/stock.ts` rather than
+a reimplementation — so these are the numbers the application itself would get.
 
-| Measure | Count |
-|---|---|
-| Vendor ASINs with any MONTH history | 1,115 |
-| …bridged to a UK listing SKU | 792 |
-| …with a stock record at all | **150** |
-| …with stock > 0 | 56 |
-| **Zero Vendor sales in 3 months AND stock > 0** | **17** |
-| Never sold, with stock | 0 |
-| Insufficient history (first period after 2026-08-01) | 144 |
+| Step | Naive `listings.sku` | **Whole Mapping + pack decomposition** |
+|---|---|---|
+| Vendor ASINs (MONTH history) | 1,115 | 1,115 |
+| Reached a SKU | 792 (71.0%) | **1,112 (99.7%)** |
+| Distinct component SKUs to query | 792 | 1,053 |
+| Matched a product in `inventory.products` | 406 | **978 (92.9%)** |
+| **Has a stock record** | **150 (13.5%)** | **774 (73.5%)** |
+| Stock > 0 | 128 | **679 (64.5%)** |
 
-> **The bridge is the problem, not the rule.** Only 150 of 792 bridged SKUs reach a stock
-> record, because `listings.amazon_listings.sku` is a *listing* SKU — for combos and packs it
-> is not a base inventory SKU, so the join silently drops the majority. The dashboard already
-> solves exactly this with the Whole Mapping sheet (`mapping_row.correct_sku`, 5,750 rows) plus
-> the pack/combo decomposition in `src/domain/mapping`. **Module 2 must reuse that layer, not a
-> fresh SQL join.** Quantifying coverage through the real mapping is the first Phase 5B task.
+> **The mapping bridge is 5.2× better on stock coverage**, and only 3 of 1,115 Vendor ASINs are
+> absent from the Whole Mapping sheet entirely. The naive join fails because
+> `listings.amazon_listings.sku` is a *listing* SKU — for combos and packs it is not a base
+> inventory SKU, so the join silently drops two thirds of the catalogue. The difference is not a
+> warehouse-id artefact: the naive figure is 150 with the correct warehouse set too.
+>
+> **Conclusion: Module 2 and Module 6 are viable.** They must resolve stock through
+> `mapping_row.correct_sku` → `stockQuerySkus()`, never through a fresh SQL join on
+> `listings.sku`. The remaining 26.5% without a stock record are reported as
+> *stock unknown*, never as zero.
+
+The earlier no-sales counts in this section were computed on the naive bridge and understate
+the population; they are superseded by the table above and will be recomputed in 5C.
 
 **Three states must stay distinct and must never collapse into "0":**
 `CONFIRMED_ZERO` (ASIN has history, 3-month sum is 0) · `NO_SALES_DATA` (ASIN absent from
