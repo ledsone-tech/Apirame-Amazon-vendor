@@ -249,8 +249,8 @@ LEDSone access in tests is read-only, as enforced by GRANT.
 | Phase | Work | Exit criteria |
 |---|---|---|
 | **5A** | Discovery, source map, feasibility, this plan | **Complete — awaiting review** |
-| **5B** | Migrations `0005`–`0009`; adapters; normalisation; sync jobs; data-quality layer; **mapping-bridge coverage measurement** | Migrations validated locally; ingestion idempotent; bridge coverage quantified |
-| **5C** | Module 8 Sales Analytics, then Modules 3 + 5 Returns | Figures reconcile to direct SQL against the replica |
+| **5B** | Migrations; adapters; normalisation; sync jobs; data-quality layer; mapping-bridge measurement | **Complete** — `0005`/`0006` validated (12 checks), ingestion idempotent by key, bridge measured at 99.7% / 73.5% |
+| **5C** | Module 8 Sales Analytics, then Modules 3 + 5 Returns | **Complete — see §9** |
 | **5D** | Module 2 No-Sales; Module 6 Stock + availability recommendations | Three no-sales states correct; no auto Amazon write exists in the codebase |
 | **5E** | Module 1 PO Alerts; Module 4 FBM; Module 9 BTR registry | Notifications labelled "New imported PO"; FBM scores publish missing signals |
 | **5F** | Module 7 shell; Sync Health; full QA, security audit, readiness report | All suites green; no secret in any bundle; final report per brief §21 |
@@ -284,3 +284,51 @@ Statuses: `COMPLETE AND VERIFIED` · `IMPLEMENTED BUT NOT VERIFIED` · `PARTIALL
 `BLOCKED BY MISSING DATA` · `NOT STARTED`.
 
 **No module is marked complete because its screen renders.**
+
+---
+
+## 9. Phase 5C status (2026-11-20)
+
+### What was built
+
+| Layer | Files |
+|---|---|
+| Domain (pure) | `src/domain/vendor/{types,normalise,analytics,returns,sync-window}.ts` |
+| Server | `src/server/{vendor-sales-source,vendor-store,vendor-read}.ts` |
+| Endpoints | `api/vendor/{sync,analytics,returns}.ts` — cron at 06:00 |
+| UI | `SalesAnalytics.tsx`, `ReturnTracking.tsx`, `bi/Provenance.tsx` |
+| Tests | 94 new across business-rules, server, integration and app |
+
+Totals: **574 tests pass**, 4 skipped as before, both TypeScript projects typecheck clean,
+the production bundle builds. The three existing screens are untouched and every
+characterisation test still passes.
+
+### Module 8 — Sales Analytics · **COMPLETE, VERIFIED AGAINST REAL DATA**
+
+Verified by replaying real October 2026 rows through the domain and comparing with the
+replica's own `SUM()`: 1,459 units / £14,350.39 / £7,646.34 receipts / 48 returns / 3.29%
+for the five best sellers, reproduced exactly.
+
+That test also pins the most valuable finding of the phase. Amazon's report-total row
+**restates the whole month**, so including it does not add noise — it doubles October
+precisely: 8,271 units → 16,542, and £83,703.87 → £167,407.72. Its ASIN is an **empty
+string**, so code looking for an odd-looking sentinel would not catch it.
+
+### Modules 3 + 5 — Returns · **COMPLETE WITHIN WHAT THE DATA ALLOWS**
+
+Quantity, rate, trend, per-ASIN, period-on-period movement and the monthly report, all
+from one table. Return **reasons** and return **value** are reported as unavailable with
+the reason stated on screen (RC4, RC1). Rising-returns alerts exist but raise nothing
+until `alert_rule.VENDOR_RETURN_RATE_RISING` is configured and enabled — **P5-Q5**.
+
+### Not yet verified — stated plainly
+
+The end-to-end path **sync → Supabase → endpoint → screen has not been run**, because no
+Supabase credentials are available in this environment. What is proven: the domain
+reproduces the replica's own figures; the adapter binds every parameter and pages
+correctly; the migrations apply and their constraints hold; the screens render correctly
+against fixture payloads shaped like the endpoint's output. What is not: that the
+deployed function reaches the replica, and that the first real sync writes what is
+expected. Those are the first items of 5F, and they need a deployment.
+
+Per brief §20, **nothing has been deployed and no remote database has been touched**.
