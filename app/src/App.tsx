@@ -9,6 +9,9 @@ import { SalesAnalytics } from "./components/SalesAnalytics.js";
 import { ReturnTracking } from "./components/ReturnTracking.js";
 import { NoSales } from "./components/NoSales.js";
 import { StockAvailability } from "./components/StockAvailability.js";
+import { PoAlerts } from "./components/PoAlerts.js";
+import { FbmOpportunities } from "./components/FbmOpportunities.js";
+import { BtrTracking } from "./components/BtrTracking.js";
 import { SaveIndicator } from "./components/SaveIndicator.js";
 import { StockAge } from "./components/StockAge.js";
 import type { Market, PoType } from "@domain/types.js";
@@ -18,7 +21,17 @@ import type { Market, PoType } from "@domain/types.js";
  * screens alongside them rather than inside them, so the PO workflow an operator
  * uses every day is exactly where it was.
  */
-type Tab = "edit" | "map" | "stock" | "sales" | "returns" | "nosales" | "availability";
+type Tab =
+  | "edit"
+  | "map"
+  | "stock"
+  | "po"
+  | "sales"
+  | "returns"
+  | "nosales"
+  | "availability"
+  | "fbm"
+  | "btr";
 
 /**
  * Two groups, because they are two jobs.
@@ -35,10 +48,13 @@ const OPERATIONS: readonly { tab: Tab; label: (m: string) => string }[] = [
 ];
 
 const INTELLIGENCE: readonly { tab: Tab; label: (m: string) => string }[] = [
+  { tab: "po", label: () => "PO Alerts" },
   { tab: "sales", label: () => "Sales Analytics" },
   { tab: "returns", label: () => "Returns" },
   { tab: "nosales", label: () => "No Sales" },
   { tab: "availability", label: () => "Stock Availability" },
+  { tab: "fbm", label: () => "FBM Opportunities" },
+  { tab: "btr", label: () => "BTR Tracking" },
 ];
 
 const TABS: readonly Tab[] = [...OPERATIONS, ...INTELLIGENCE].map((t) => t.tab);
@@ -228,14 +244,20 @@ export function App() {
             <WholeMapping />
           ) : tab === "stock" ? (
             <StockCheck />
+          ) : tab === "po" ? (
+            <PoAlerts />
           ) : tab === "sales" ? (
             <SalesAnalytics />
           ) : tab === "returns" ? (
             <ReturnTracking />
           ) : tab === "nosales" ? (
             <NoSales />
-          ) : (
+          ) : tab === "availability" ? (
             <StockAvailability />
+          ) : tab === "fbm" ? (
+            <FbmOpportunities />
+          ) : (
+            <BtrTracking />
           )}
         </div>
       </div>

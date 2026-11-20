@@ -716,3 +716,22 @@ tr.st-movedaway > td:first-child { box-shadow: inset 3px 0 0 var(--muted); }
 }
 .tabs-bi { margin-top: -4px; }
 @media (max-width: 720px) { .tabs-group { display: none; } }
+
+/* PO Alerts: cards rather than a table, because a PO is read as a whole. */
+.bi-po-list { display: grid; gap: 12px; margin-top: 14px; }
+.bi-po {
+  border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--panel);
+}
+.bi-po-unread { box-shadow: inset 3px 0 0 var(--teal); }
+.bi-po header h3 { margin: 0 0 2px; font-size: 15px; }
+.bi-po header .muted { font-size: 12px; }
+.bi-po-facts {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 18px; margin: 12px 0 0;
+}
+.bi-po-facts dt { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.bi-po-facts dd { margin: 0; font-size: 13px; }
+.bi-date select {
+  font: inherit; padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--panel); color: var(--ink);
+}
