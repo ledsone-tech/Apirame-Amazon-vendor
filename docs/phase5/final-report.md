@@ -6,10 +6,14 @@ Per brief §21. Covers the ten functional modules of
 **Date:** 2026-11-20 · **Branch:** `phase5-vendor-bi` · **Deployed:** nothing ·
 **Remote databases touched:** none (every statement against `ledsone` was a `SELECT`)
 
-**Build state:** 677 tests pass, 4 skipped (unchanged, A4 print fidelity — the reference
-artefacts were never supplied). Both TypeScript projects typecheck clean under
+**Build state:** **735 tests pass**, 4 skipped (unchanged, A4 print fidelity — the
+reference artefacts were never supplied). Both TypeScript projects typecheck clean under
 `strict` + `noUncheckedIndexedAccess` + `exactOptionalPropertyTypes`. Production bundle
-builds. 16 database constraint checks pass against a throwaway cluster.
+builds. **26 database checks pass** against a throwaway cluster, and **50 static security
+checks** pass over every endpoint.
+
+**Deployment:** see [`deployment-readiness.md`](deployment-readiness.md) — ready for a
+preview, not for production sign-off, with the exact first-run reconciliation to perform.
 
 ---
 

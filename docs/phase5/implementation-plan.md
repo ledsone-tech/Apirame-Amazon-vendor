@@ -253,7 +253,8 @@ LEDSone access in tests is read-only, as enforced by GRANT.
 | **5C** | Module 8 Sales Analytics, then Modules 3 + 5 Returns | **Complete — see §9** |
 | **5D** | Module 2 No-Sales; Module 6 Stock + availability recommendations | **Complete — see §10** |
 | **5E** | Module 1 PO Alerts; Module 4 FBM; Module 9 BTR registry | Notifications labelled "New imported PO"; FBM scores publish missing signals |
-| **5F** | Module 7 shell; Sync Health; full QA, security audit, readiness report | All suites green; no secret in any bundle; final report per brief §21 |
+| **5E** | Module 1 PO Alerts; Module 4 FBM; Module 9 BTR registry | **Complete** |
+| **5F** | Full QA, security audit, export validation, benchmarks, readiness report | **Complete** — see [`deployment-readiness.md`](deployment-readiness.md) and [`final-report.md`](final-report.md). Remaining: Module 7's screen (gated on P5-Q2) and the first real deployment |
 
 **Sequencing rationale:** 5C starts with the module that has zero open questions and the
 cleanest source, so the first delivered screen is also the most trustworthy. The modules gated
