@@ -5,11 +5,19 @@ import { unresolvedDecisionIds } from "@domain/policy/policies.js";
 import { EditLineSheet } from "./components/EditLineSheet.js";
 import { WholeMapping } from "./components/WholeMapping.js";
 import { StockCheck } from "./components/StockCheck.js";
+import { SalesAnalytics } from "./components/SalesAnalytics.js";
 import { SaveIndicator } from "./components/SaveIndicator.js";
 import { StockAge } from "./components/StockAge.js";
 import type { Market, PoType } from "@domain/types.js";
 
-type Tab = "edit" | "map" | "stock";
+/**
+ * Operations tabs came first and are unchanged. Phase 5 adds Business Intelligence
+ * screens alongside them rather than inside them, so the PO workflow an operator
+ * uses every day is exactly where it was.
+ */
+type Tab = "edit" | "map" | "stock" | "sales";
+
+const TABS: readonly Tab[] = ["edit", "map", "stock", "sales"];
 
 export function App() {
   const store = useStore();
@@ -17,8 +25,8 @@ export function App() {
   // The tab lives in the URL hash so a screen can be linked or bookmarked
   // (#edit / #map / #stock), and so a reload keeps the operator where they were.
   const [tab, setTab] = useState<Tab>(() => {
-    const h = window.location.hash.replace("#", "");
-    return h === "map" || h === "stock" || h === "edit" ? h : "edit";
+    const h = window.location.hash.replace("#", "") as Tab;
+    return TABS.includes(h) ? h : "edit";
   });
   const selectTab = (t: Tab) => {
     setTab(t);
@@ -170,6 +178,9 @@ export function App() {
           <button role="tab" aria-selected={tab === "stock"} onClick={() => selectTab("stock")}>
             Stock Check ({state.market})
           </button>
+          <button role="tab" aria-selected={tab === "sales"} onClick={() => selectTab("sales")}>
+            Sales Analytics
+          </button>
         </nav>
 
         <div className="panel" role="tabpanel">
@@ -179,8 +190,10 @@ export function App() {
             <EditLineSheet />
           ) : tab === "map" ? (
             <WholeMapping />
-          ) : (
+          ) : tab === "stock" ? (
             <StockCheck />
+          ) : (
+            <SalesAnalytics />
           )}
         </div>
       </div>

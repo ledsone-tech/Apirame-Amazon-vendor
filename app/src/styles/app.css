@@ -612,3 +612,88 @@ details.cols label { display: block; padding: 2px 0; }
    counts follow `assignment`, so this row is not picked from here. */
 tr.st-movedaway > td { opacity: 0.55; }
 tr.st-movedaway > td:first-child { box-shadow: inset 3px 0 0 var(--muted); }
+
+/* ===========================================================================
+   Business Intelligence screens (Phase 5).
+
+   Shares the existing palette and spacing so a BI tab reads as the same product
+   as Edit Line Sheet, not a bolt-on. Only genuinely new ideas get a class:
+   provenance, data gaps, deltas and bands.
+   =========================================================================== */
+
+.bi-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.bi-head h2 { margin: 0; font-size: 19px; }
+
+/* Where a number came from, one hover away from the number itself. */
+.bi-src {
+  font-size: 11px; color: var(--muted); border: 1px dashed var(--line);
+  border-radius: 999px; padding: 2px 9px; cursor: help; white-space: nowrap;
+}
+.bi-src:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+/* A missing figure. Deliberately NOT styled like a number: it is italic, muted and
+   underlined, so it cannot be skim-read as a value -- and never as a zero. */
+.bi-gap {
+  font-style: italic; color: var(--muted); font-size: 12px;
+  text-decoration: underline dotted; text-underline-offset: 3px; cursor: help;
+}
+.bi-gap:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+.bi-chan { font-size: 11px; font-weight: 600; border-radius: 4px; padding: 2px 8px; }
+.bi-chan-vendor { background: var(--teal-soft); color: var(--teal); }
+.bi-chan-seller { background: var(--amber-soft); color: var(--amber); }
+
+.bi-controls { align-items: flex-end; gap: 12px; }
+.bi-date { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.bi-date input {
+  font: inherit; padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--panel); color: var(--ink);
+}
+
+.bi-stats { margin-top: 14px; }
+.bi-stat { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+.bi-stat-label { font-size: 12px; color: var(--muted); }
+.bi-stat-label abbr { text-decoration: none; cursor: help; }
+.bi-stat-value { font-size: 21px; font-variant-numeric: tabular-nums; }
+
+/* Direction is carried by an arrow AND a word, never by colour alone. */
+.bi-delta { font-size: 11px; font-weight: 600; border-radius: 4px; padding: 1px 6px; width: fit-content; }
+.bi-delta-good { background: var(--teal-soft); color: var(--teal); }
+.bi-delta-bad  { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+.bi-delta-flat { background: var(--row); color: var(--muted); }
+
+.bi-note { font-size: 12px; margin: 8px 0 0; }
+.bi-sub { font-size: 15px; margin: 22px 0 10px; }
+
+.bi-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.bi-table th, .bi-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.bi-table th { position: sticky; top: 0; background: var(--panel); z-index: 1; font-size: 12px; color: var(--muted); }
+.bi-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.bi-table tbody tr:hover { background: var(--row); }
+
+.bi-band { font-size: 11px; border-radius: 4px; padding: 2px 7px; white-space: nowrap; }
+.bi-band-best   { background: var(--teal-soft); color: var(--teal); }
+.bi-band-steady { background: var(--row); color: var(--muted); }
+.bi-band-slow   { background: var(--amber-soft); color: var(--amber); }
+.bi-band-none   { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+
+.bi-trend {
+  display: flex; align-items: flex-end; gap: 4px; height: 160px;
+  padding: 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); overflow-x: auto;
+}
+.bi-trend-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 26px; flex: 1; }
+.bi-bar { width: 100%; background: var(--teal); border-radius: 3px 3px 0 0; min-height: 2px; }
+/* A period with nothing REPORTED is a gap, not a zero-height bar sitting on the axis
+   next to real zeros. */
+.bi-bar-gap { background: repeating-linear-gradient(45deg, var(--line) 0 4px, transparent 4px 8px); height: 100% !important; opacity: 0.5; }
+.bi-trend-label { font-size: 10px; color: var(--muted); margin-top: 6px; white-space: nowrap; }
+
+.bi-unavailable { text-align: left; max-width: 640px; }
+.bi-unavailable p { margin: 8px 0 0; }
+
+@media (max-width: 720px) {
+  .bi-controls { flex-direction: column; align-items: stretch; }
+  .bi-stat { min-width: 0; }
+  .bi-trend { height: 120px; }
+}

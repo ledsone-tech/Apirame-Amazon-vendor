@@ -122,6 +122,58 @@ export function selectPeriods(
   return periods.filter((p) => p.periodType === periodType && inWindow(p, window));
 }
 
+/**
+ * The equal-length window immediately before this one, for "vs previous period".
+ *
+ * MONTH is shifted by whole MONTHS, not by a day count. Shifting "1 Sep - 30 Nov"
+ * back by its 91 days lands on 2 June, which would compare three months against a
+ * window that clips June and includes part of September — and the mismatch would
+ * show up as a plausible-looking trend rather than as an error.
+ */
+export function previousWindow(window: DateWindow, periodType: VendorPeriodType): DateWindow {
+  if (periodType === "MONTH") {
+    const months = monthIndex(window.to) - monthIndex(window.from) + 1;
+    return {
+      from: shiftMonths(window.from, -months),
+      to: lastDayOfMonth(shiftMonths(startOfMonthIso(window.to), -months)),
+    };
+  }
+  const days = Math.round((utc(window.to) - utc(window.from)) / 86_400_000) + 1;
+  return { from: shiftDays(window.from, -days), to: shiftDays(window.to, -days) };
+}
+
+function utc(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number);
+  return Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1);
+}
+function iso(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+function shiftDays(value: string, days: number): string {
+  return iso(utc(value) + days * 86_400_000);
+}
+function monthIndex(value: string): number {
+  const [y, m] = value.split("-").map(Number);
+  return (y ?? 0) * 12 + ((m ?? 1) - 1);
+}
+function startOfMonthIso(value: string): string {
+  return `${value.slice(0, 7)}-01`;
+}
+function shiftMonths(value: string, months: number): string {
+  const idx = monthIndex(value) + months;
+  const y = Math.floor(idx / 12);
+  const m = idx % 12;
+  const day = Number(value.slice(8, 10)) || 1;
+  // Clamp to the target month's length, so 31 Jan - 1 month is 28/29 Feb and not
+  // a rolled-over 2 or 3 March.
+  const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return iso(Date.UTC(y, m, Math.min(day, lastDay)));
+}
+function lastDayOfMonth(value: string): string {
+  const [y, m] = value.split("-").map(Number);
+  return iso(Date.UTC(y ?? 1970, m ?? 1, 0));
+}
+
 export function totalsFor(periods: readonly VendorPeriod[]): VendorTotals {
   assertSingleGrain(periods);
 
