@@ -16,16 +16,11 @@ import { SaveIndicator } from "./components/SaveIndicator.js";
 import { StockAge } from "./components/StockAge.js";
 import type { Market, PoType } from "@domain/types.js";
 
-/**
- * Operations tabs came first and are unchanged. Phase 5 adds Business Intelligence
- * screens alongside them rather than inside them, so the PO workflow an operator
- * uses every day is exactly where it was.
- */
 type Tab =
+  | "alerts"
   | "edit"
   | "map"
   | "stock"
-  | "po"
   | "sales"
   | "returns"
   | "nosales"
@@ -34,30 +29,39 @@ type Tab =
   | "btr";
 
 /**
- * Two groups, because they are two jobs.
+ * Everything about a purchase order lives in ONE section.
  *
- * Operations is the daily PO workflow and is EXACTLY as it was before Phase 5 — same
- * components, same hashes, same behaviour. Business Intelligence is read-only
- * reporting added alongside it. Keeping them in one undifferentiated row of seven
- * tabs would have buried the workflow an operator uses every morning.
+ * The PO alerts, the three working screens and the Weekly/Bulk choice are all one
+ * job, so they are one place. They were previously split across a header control and
+ * two separate navigation rows, which meant an operator processing a PO had the
+ * pieces of that task scattered around the page.
+ *
+ * The three working screens are the SAME components as before, with the same
+ * `role="tab"` names and the same `#edit` / `#map` / `#stock` hashes, so existing
+ * links and every characterisation test still work.
  */
-const OPERATIONS: readonly { tab: Tab; label: (m: string) => string }[] = [
+const PO_TABS: readonly { tab: Tab; label: (m: string) => string }[] = [
+  { tab: "alerts", label: () => "Alerts" },
   { tab: "edit", label: () => "Edit Line Sheet" },
   { tab: "map", label: (m) => `Whole Mapping (${m})` },
   { tab: "stock", label: (m) => `Stock Check (${m})` },
 ];
 
-const INTELLIGENCE: readonly { tab: Tab; label: (m: string) => string }[] = [
-  { tab: "po", label: () => "PO Alerts" },
-  { tab: "sales", label: () => "Sales Analytics" },
-  { tab: "returns", label: () => "Returns" },
-  { tab: "nosales", label: () => "No Sales" },
-  { tab: "availability", label: () => "Stock Availability" },
-  { tab: "fbm", label: () => "FBM Opportunities" },
-  { tab: "btr", label: () => "BTR Tracking" },
+/** The top row. PO Management opens on its Alerts tab. */
+const SECTIONS: readonly { tab: Tab; label: string }[] = [
+  { tab: "alerts", label: "PO Management" },
+  { tab: "sales", label: "Sales Analytics" },
+  { tab: "returns", label: "Returns" },
+  { tab: "nosales", label: "No Sales" },
+  { tab: "availability", label: "Stock Availability" },
+  { tab: "fbm", label: "FBM Opportunities" },
+  { tab: "btr", label: "BTR Tracking" },
 ];
 
-const TABS: readonly Tab[] = [...OPERATIONS, ...INTELLIGENCE].map((t) => t.tab);
+const PO_TAB_KEYS: readonly Tab[] = PO_TABS.map((t) => t.tab);
+const isPoTab = (t: Tab): boolean => PO_TAB_KEYS.includes(t);
+
+const TABS: readonly Tab[] = [...PO_TAB_KEYS, ...SECTIONS.map((s) => s.tab)];
 
 export function App() {
   const store = useStore();
@@ -135,28 +139,9 @@ export function App() {
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
           {/* Who is signed in, and whether the last write actually landed. */}
           <SaveIndicator />
-          <div className="seg" aria-label="Market">
-            {(["UK", "DE"] as Market[]).map((m) => (
-              <button
-                key={m}
-                aria-pressed={state.market === m}
-                onClick={() => store.setMarket(m)}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-          <div className="seg" aria-label="PO type">
-            {(["Weekly", "Bulk"] as PoType[]).map((p) => (
-              <button
-                key={p}
-                aria-pressed={state.poType === p}
-                onClick={() => store.setPoType(p)}
-              >
-                {p} PO
-              </button>
-            ))}
-          </div>
+          {/* Market and PO type both live in PO Management now. The market is still
+              GLOBAL STATE — every screen follows it — but the control sits with the
+              PO work, where it is actually chosen. */}
           <div className="seg" aria-label="Theme">
             {(["light", "dark", "auto"] as const).map((t) => (
               <button
@@ -208,32 +193,61 @@ export function App() {
           </div>
         )}
 
-        <nav className="tabs" role="tablist" aria-label="Operations">
-          <span className="tabs-group">Operations</span>
-          {OPERATIONS.map((t) => (
+        <nav className="tabs" role="tablist" aria-label="Section">
+          {SECTIONS.map((s) => (
             <button
-              key={t.tab}
+              key={s.tab}
               role="tab"
-              aria-selected={tab === t.tab}
-              onClick={() => selectTab(t.tab)}
+              // PO Management stays selected while any of its four screens is open.
+              aria-selected={s.tab === "alerts" ? isPoTab(tab) : tab === s.tab}
+              onClick={() => selectTab(s.tab)}
             >
-              {t.label(state.market)}
+              {s.label}
             </button>
           ))}
         </nav>
-        <nav className="tabs tabs-bi" role="tablist" aria-label="Business intelligence">
-          <span className="tabs-group">Business Intelligence</span>
-          {INTELLIGENCE.map((t) => (
-            <button
-              key={t.tab}
-              role="tab"
-              aria-selected={tab === t.tab}
-              onClick={() => selectTab(t.tab)}
-            >
-              {t.label(state.market)}
-            </button>
-          ))}
-        </nav>
+
+        {isPoTab(tab) && (
+          <div className="po-bar">
+            <nav className="subnav" role="tablist" aria-label="PO screen">
+              {PO_TABS.map((t) => (
+                <button
+                  key={t.tab}
+                  role="tab"
+                  aria-selected={tab === t.tab}
+                  onClick={() => selectTab(t.tab)}
+                >
+                  {t.label(state.market)}
+                </button>
+              ))}
+            </nav>
+            {/* Market and PO type, together, beside the screens they drive. */}
+            <div className="po-bar-controls">
+              <div className="seg" aria-label="Market">
+                {(["UK", "DE"] as Market[]).map((m) => (
+                  <button
+                    key={m}
+                    aria-pressed={state.market === m}
+                    onClick={() => store.setMarket(m)}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+              <div className="seg" aria-label="PO type">
+                {(["Weekly", "Bulk"] as PoType[]).map((p) => (
+                  <button
+                    key={p}
+                    aria-pressed={state.poType === p}
+                    onClick={() => store.setPoType(p)}
+                  >
+                    {p} PO
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="panel" role="tabpanel">
           {!state.ready ? (
@@ -244,7 +258,7 @@ export function App() {
             <WholeMapping />
           ) : tab === "stock" ? (
             <StockCheck />
-          ) : tab === "po" ? (
+          ) : tab === "alerts" ? (
             <PoAlerts />
           ) : tab === "sales" ? (
             <SalesAnalytics />

@@ -735,3 +735,12 @@ tr.st-movedaway > td:first-child { box-shadow: inset 3px 0 0 var(--muted); }
   font: inherit; padding: 6px 8px; border: 1px solid var(--line);
   border-radius: 6px; background: var(--panel); color: var(--ink);
 }
+
+/* PO Management: its screens and its Weekly/Bulk choice on one line. */
+.po-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; margin: -2px 0 10px;
+}
+.po-bar .subnav { margin: 0; }
+@media (max-width: 720px) { .po-bar { align-items: stretch; } }
+.po-bar-controls { display: flex; gap: 8px; flex-wrap: wrap; }

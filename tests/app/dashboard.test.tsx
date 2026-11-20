@@ -198,6 +198,59 @@ describe("boot", () => {
   });
 });
 
+describe("PO Management groups the whole PO job in one place", () => {
+  // Market, PO type and the three working screens used to be spread across a header
+  // control and two separate navigation rows, so the pieces of one task were
+  // scattered around the page. They are one section now.
+
+  it("puts the market and PO type inside the PO section, not the header", async () => {
+    renderApp();
+    await screen.findByRole("tab", { name: "Edit Line Sheet" });
+
+    const bar = document.querySelector(".po-bar");
+    expect(bar, "the PO bar should be on screen").toBeTruthy();
+    expect(bar!.querySelector('[aria-label="Market"]')).toBeTruthy();
+    expect(bar!.querySelector('[aria-label="PO type"]')).toBeTruthy();
+
+    // And no longer loose in the header.
+    const header = document.querySelector("header.app")!;
+    expect(header.querySelector('[aria-label="Market"]')).toBeNull();
+    expect(header.querySelector('[aria-label="PO type"]')).toBeNull();
+  });
+
+  it("offers the four PO screens together", async () => {
+    renderApp();
+    await screen.findByRole("tab", { name: "Edit Line Sheet" });
+    const bar = document.querySelector(".po-bar")!;
+    const names = [...bar.querySelectorAll('[role="tab"]')].map((b) => b.textContent);
+    expect(names).toEqual(["Alerts", "Edit Line Sheet", "Whole Mapping (UK)", "Stock Check (UK)"]);
+  });
+
+  it("keeps PO Management selected while any of its screens is open", async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole("tab", { name: "Stock Check (UK)" }));
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "PO Management" }).getAttribute("aria-selected")).toBe("true")
+    );
+  });
+
+  it("hides the PO controls on a reporting screen, where they mean nothing", async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole("tab", { name: "Sales Analytics" }));
+    await waitFor(() => expect(document.querySelector(".po-bar")).toBeNull());
+  });
+
+  it("still answers the old #edit / #map / #stock links", async () => {
+    // Existing bookmarks and every characterisation test rely on these.
+    window.location.hash = "#map";
+    renderApp();
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Whole Mapping (UK)" }).getAttribute("aria-selected")).toBe("true")
+    );
+    window.location.hash = "";
+  });
+});
+
 describe("Edit Line Sheet", () => {
   it("shows the summary cards with the real PO's figures", async () => {
     renderApp();
