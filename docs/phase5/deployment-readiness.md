@@ -5,6 +5,12 @@
 
 ---
 
+> ## UPDATE — 2026-11-20, after the first real run
+>
+> The migrations were applied, the sync was run against production data, and it found
+> a **real bug that 735 tests had missed**. See §10. The verdict below is superseded:
+> the data layer is now **verified against production**, and one item (I3) remains.
+
 ## 1. Verdict
 
 **READY TO DEPLOY TO A NON-PRODUCTION TARGET. NOT READY FOR PRODUCTION SIGN-OFF.**
@@ -171,3 +177,76 @@ into evidence, and it is the only remaining blocker to a production decision.
 Two business answers would turn built-but-silent features on at the same time:
 **P5-Q5** (alert thresholds — Modules 3 and 6 raise nothing until one exists) and
 **P5-Q2** (Balance Price — Module 7 has a schema and an approval path, and no screen).
+
+---
+
+## 10. First real run — 2026-11-20
+
+### What was done
+
+| Step | Result |
+|---|---|
+| Migrations `0005`–`0007` applied to `Amazon_vendor` | clean |
+| Preview deployed | `…-afws4iphh-…vercel.app` (post-fix) |
+| Vendor sync run against production data | HTTP 200 in ~37s |
+| October 2026 reconciliation | **exact match** |
+| Second run (idempotency) | figures unchanged |
+
+### Live security verification
+
+Run against the real project with the real public anon key — the behavioural
+counterpart to the static CHECK 13:
+
+| Target | Result |
+|---|---|
+| `mapping_resolved` | **HTTP 401 / 42501** — the `0004` RLS fix survived being replaced by `0007` |
+| 13 new Phase 5 tables | all exist, anon sees **0 rows** from each |
+| `po_line`, `app_user` | still 0 rows to anon |
+
+### Ingest figures, against the replica's own counts
+
+| | Read | Sentinel rows excluded | Written |
+|---|---|---|---|
+| MONTH | 19,163 | **38** | **19,125** |
+| DAY | 60,766 | **93** | **60,673** |
+
+Both reconcile arithmetically, `rejected: 0` on both, DE skipped with its reason.
+The sentinel exclusions are exactly the counts measured in the replica during
+discovery — the trap that would have doubled October was caught in production.
+
+October 2026 reads **710 ASINs, 8,271 units, £83,703.87, 428 returns**, matching the
+replica exactly. Earliest MONTH `2023-09-01`, latest `2026-10-01` → `2026-10-31`.
+
+### The bug the run found — and the test gap behind it
+
+The **first** sync stored all 79,798 rows **one day early**. Every figure was correct
+and no row was lost, so the only symptom was that October contained nothing while
+`2026-09-30` held a month of sales.
+
+`pg` parses a `DATE` into a JS `Date` at **local midnight**; `.toISOString()` then
+converts to UTC and lands on the previous day east of Greenwich. The machine is
+UTC+5:30.
+
+**Why 735 tests missed it:** every fixture passed dates as **strings**, which take a
+different branch in the normaliser. The driver returns `Date` objects. No amount of
+further unit testing would have found this — only a real run could.
+
+Fixed in two places (the adapter casts dates to `text` in SQL so no `Date` is ever
+built; `isoDate()` reads local components as a fallback), with four regression tests
+constructing dates the way `pg` does, including the first of the month — the worst
+case, since every offset east of UTC moves it into the previous month.
+
+The data was repaired by emptying the cache and re-syncing, because `start_date` is
+part of the primary key and a corrected row is a new key.
+
+### Still outstanding
+
+**Item I3 is still open.** The sync was run **locally** against the real Supabase and
+the real replica, not from the deployed function, because `CRON_SECRET` is a Vercel
+Secret and therefore write-only — so no bearer token could be obtained for the
+deployment, and overwriting the variable was declined.
+
+So this run proves the handler, adapter, normaliser and writes are correct against
+production data. It does **not** prove a Vercel function can reach
+`169.58.91.229:5432`. To settle it: set a `CRON_SECRET` of your choosing on the
+**Preview** target, then call `/api/vendor/sync` on the preview deployment with it.
