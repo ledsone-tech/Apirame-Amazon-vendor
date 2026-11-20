@@ -116,12 +116,10 @@ export function App() {
     <>
       <header className="app">
         <div>
-          <h1>
-            Amazon Vendor PO Dashboard
-            <span className="mkttag">
-              {state.market} · {state.poType} PO
-            </span>
-          </h1>
+          {/* The market and PO type are chosen in PO Management and shown there, so
+              repeating them here said the same thing twice — and implied they
+              applied to the whole page, which they do not. */}
+          <h1>Amazon Vendor Dashboard</h1>
           <div className="file">
             {state.batchMeta
               ? `${state.batchMeta.filename} — ${state.batchMeta.lineCount} lines, loaded as-is`

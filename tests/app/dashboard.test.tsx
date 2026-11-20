@@ -174,7 +174,7 @@ afterEach(() => {
 describe("boot", () => {
   it("renders the header with market, PO type and the loaded file", async () => {
     renderApp();
-    expect(await screen.findByText(/Amazon Vendor PO Dashboard/)).toBeTruthy();
+    expect(await screen.findByText(/Amazon Vendor Dashboard/)).toBeTruthy();
     await waitFor(() =>
       expect(screen.getByText(/EditLineItems_test\.csv/)).toBeTruthy()
     );
