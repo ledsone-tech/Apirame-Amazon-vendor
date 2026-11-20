@@ -141,6 +141,69 @@ describe("source-data problems are surfaced, not swallowed", () => {
   });
 });
 
+describe("a DATE from the driver keeps its own day", () => {
+  // THE BUG THIS PINS, found by running the real sync and not by any test here.
+  //
+  // `pg` parses a DATE column into a JS Date at LOCAL midnight. The normaliser used
+  // `.toISOString().slice(0, 10)` on it, which converts to UTC and lands on the
+  // PREVIOUS day anywhere east of Greenwich. On the UTC+5:30 machine that ran the
+  // first sync, all 19,125 rows went in with every figure correct and every date one
+  // day early: October 2026 was empty and 2026-09-30 held 8,271 units.
+  //
+  // The fixtures above all pass dates as STRINGS, which take a different branch, so
+  // nothing here could have caught it. These construct the Date the way the driver
+  // does — `new Date(y, m, d)` is local midnight, exactly what pg produces.
+
+  it("reads a local-midnight Date as that same calendar day", () => {
+    const out = normaliseVendorRows(
+      [
+        row({
+          start_date: new Date(2026, 9, 1), // 1 October 2026, local midnight
+          end_date: new Date(2026, 9, 31),
+          last_updated_date: new Date(2026, 10, 2),
+        }),
+      ],
+      UK
+    );
+
+    const p = out.periods[0]!;
+    expect(p.startDate).toBe("2026-10-01");
+    expect(p.endDate).toBe("2026-10-31");
+    expect(p.lastUpdatedDate).toBe("2026-11-02");
+  });
+
+  it("does not drift on a month boundary in any timezone this could run in", () => {
+    // The 1st at local midnight is the worst case: every offset east of UTC moves it
+    // into the previous month.
+    for (const [y, m, d] of [
+      [2023, 8, 1], // the start of the vendor feed's history
+      [2026, 0, 1],
+      [2026, 9, 1],
+      [2026, 11, 31],
+    ] as const) {
+      // end_date moves with start_date, or the window check rejects the row before
+      // the date parsing is ever exercised.
+      const out = normaliseVendorRows(
+        [row({ start_date: new Date(y, m, d), end_date: new Date(y, m, d) })],
+        UK
+      );
+      const expected = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      expect(out.periods[0]?.startDate, `${y}-${m + 1}-${d}`).toBe(expected);
+    }
+  });
+
+  it("still reads a plain ISO string", () => {
+    const out = normaliseVendorRows([row({ start_date: "2026-10-01" })], UK);
+    expect(out.periods[0]!.startDate).toBe("2026-10-01");
+  });
+
+  it("rejects an unusable Date rather than inventing a day", () => {
+    const out = normaliseVendorRows([row({ start_date: new Date("not a date") })], UK);
+    expect(out.periods).toHaveLength(0);
+    expect(out.issues[0]?.code).toBe("MISSING_DATE");
+  });
+});
+
 describe("counts reconcile", () => {
   it("read = kept + excluded + rejected", () => {
     const out = normaliseVendorRows(

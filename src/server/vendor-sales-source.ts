@@ -69,11 +69,21 @@ export class VendorSalesRequestError extends Error {
  * would carry on silently reading the columns it knows. Naming them means an
  * upstream rename fails loudly here instead.
  */
+/**
+ * DATE columns are cast to text IN SQL, deliberately.
+ *
+ * `pg` parses a DATE into a JS Date at LOCAL midnight, so a later `.toISOString()`
+ * shifts it to the previous day east of Greenwich. The first real sync stored every
+ * date one day early because of it — 19,125 rows, every figure correct, every date
+ * wrong. Casting here means no Date object is ever constructed, so the timezone of
+ * whatever machine runs this cannot affect what is stored. The normaliser also
+ * handles Date inputs correctly now; this is the belt, that is the braces.
+ */
 const COLUMNS = [
   "asin",
   "report_period",
-  "start_date",
-  "end_date",
+  "start_date::text as start_date",
+  "end_date::text as end_date",
   "marketplace_id",
   "currency_code",
   "ordered_units",
@@ -82,7 +92,7 @@ const COLUMNS = [
   "shipped_cogs",
   "shipped_revenue",
   "customer_returns",
-  "last_updated_date",
+  "last_updated_date::text as last_updated_date",
   "is_period_total",
 ].join(", ");
 

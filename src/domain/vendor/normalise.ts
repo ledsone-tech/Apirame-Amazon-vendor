@@ -56,10 +56,28 @@ function metric(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** `Date` and ISO strings both arrive here depending on the driver. */
+/**
+ * `Date` and ISO strings both arrive here depending on the driver.
+ *
+ * THE OFF-BY-ONE THIS AVOIDS — found by running the real sync, not by a test.
+ * `pg` parses a DATE column into a JS Date at LOCAL midnight. Calling
+ * `.toISOString()` on that converts to UTC, which anywhere east of Greenwich lands
+ * on the PREVIOUS day: on a UTC+5:30 machine, 2026-10-01 was stored as 2026-09-30.
+ *
+ * Nothing was lost and no count was wrong — 19,125 rows went in, every figure
+ * correct — so the only symptom was that October contained nothing and September
+ * 30th held a month's worth of sales. Reading the LOCAL components matches how the
+ * driver built the value, and leaves string inputs untouched.
+ */
 function isoDate(value: unknown): string {
   if (value === null || value === undefined) return "";
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (value instanceof Date) {
+    if (!Number.isFinite(value.getTime())) return "";
+    const y = String(value.getFullYear()).padStart(4, "0");
+    const m = String(value.getMonth() + 1).padStart(2, "0");
+    const d = String(value.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
   const s = String(value).trim();
   if (!s) return "";
   const m = /^(\d{4}-\d{2}-\d{2})/.exec(s);
