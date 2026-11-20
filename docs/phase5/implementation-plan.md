@@ -31,9 +31,26 @@ deep-linked tab pattern.
 
 ---
 
-## 2. Supabase schema additions (migrations `0005`–`0009`)
+## 2. Supabase schema additions (migrations `0005`–`0006`) — **BUILT**
 
 Additive only. No existing table or column is altered or dropped.
+
+> **Built as `0005_phase5_foundation.sql` + `0006_phase5_rls.sql`**, validated on a throwaway
+> cluster: all 12 new constraint checks pass (`supabase/verify/03_phase5_checks.sql`), the
+> existing `01`/`02` checks still pass, and the 480-test suite is unchanged.
+>
+> **Two corrections the plan below got wrong**, found by reading `0001`–`0003` rather than
+> trusting the plan:
+> 1. **`stock_snapshot` and `stock_snapshot_row` already exist** in `0001`, carrying
+>    `(market, fetched_at, is_live, sku_count, unmatched_sku_count)` and positional
+>    per-warehouse slots. Creating them again would have failed with *relation already exists*.
+>    Module 6 history **reuses** them — a daily row per market needs no schema change at all.
+> 2. **Roles are already `admin` / `operator` / `viewer`** — migration `0003` renamed them from
+>    `owner`/`ops`/`warehouse`. That is exactly what brief §17 asks for, so Phase 5 adds no role
+>    and needs no mapping.
+>
+> The nine-table plan below therefore shipped as **13 tables across two migrations**, with
+> `stock_snapshot` dropped from the list and `sku_cost` added after the BLOS investigation.
 
 ### 0005 — reporting & sync foundation
 ```
