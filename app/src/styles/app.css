@@ -576,3 +576,162 @@ details.cols label { display: block; padding: 2px 0; }
 .savebar-saved { background: #e6f4ea; color: #1b5e20; }
 .savebar-failed,
 .savebar-conflict { background: #fce8e6; color: #a50e0e; font-weight: 600; }
+
+/* ---------------------------------------------------------------------------
+   New Format preview — the on-screen twin of the printed picking sheet.
+
+   Two things carry meaning and are not decoration:
+     * the product PICTURE, which is what a picker matches against the shelf;
+     * the RED RULE between Amazon warehouses, which is where one warehouse's
+       block ends and the next begins. The WH No column is deliberately blank
+       except on that first row, exactly as the printed sheet prints it.
+   --------------------------------------------------------------------------- */
+.nfprev table.nf { width: 100%; border-collapse: collapse; }
+
+.nfprev table.nf td { vertical-align: middle; padding: 6px 10px; }
+
+.nfimg {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  display: block;
+}
+
+/* The separator belongs to the row that STARTS a warehouse, so it sits between
+   the previous block and this one. */
+.nfprev table.nf tr.nf-whstart > td { border-top: 2px solid #c5221f; }
+
+.nfprev table.nf td.whn { font-weight: 700; color: var(--ink); }
+
+/* A line the rules would place in THIS unit but an operator moved elsewhere.
+   It stays on screen so the move is visible, and is dimmed with a left marker so
+   it cannot be mistaken for part of this unit's picking list. Reports and the tab
+   counts follow `assignment`, so this row is not picked from here. */
+tr.st-movedaway > td { opacity: 0.55; }
+tr.st-movedaway > td:first-child { box-shadow: inset 3px 0 0 var(--muted); }
+
+/* ===========================================================================
+   Business Intelligence screens (Phase 5).
+
+   Shares the existing palette and spacing so a BI tab reads as the same product
+   as Edit Line Sheet, not a bolt-on. Only genuinely new ideas get a class:
+   provenance, data gaps, deltas and bands.
+   =========================================================================== */
+
+.bi-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.bi-head h2 { margin: 0; font-size: 19px; }
+
+/* Where a number came from, one hover away from the number itself. */
+.bi-src {
+  font-size: 11px; color: var(--muted); border: 1px dashed var(--line);
+  border-radius: 999px; padding: 2px 9px; cursor: help; white-space: nowrap;
+}
+.bi-src:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+/* A missing figure. Deliberately NOT styled like a number: it is italic, muted and
+   underlined, so it cannot be skim-read as a value -- and never as a zero. */
+.bi-gap {
+  font-style: italic; color: var(--muted); font-size: 12px;
+  text-decoration: underline dotted; text-underline-offset: 3px; cursor: help;
+}
+.bi-gap:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+.bi-chan { font-size: 11px; font-weight: 600; border-radius: 4px; padding: 2px 8px; }
+.bi-chan-vendor { background: var(--teal-soft); color: var(--teal); }
+.bi-chan-seller { background: var(--amber-soft); color: var(--amber); }
+
+.bi-controls { align-items: flex-end; gap: 12px; }
+.bi-date { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.bi-date input {
+  font: inherit; padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--panel); color: var(--ink);
+}
+
+.bi-stats { margin-top: 14px; }
+.bi-stat { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+.bi-stat-label { font-size: 12px; color: var(--muted); }
+.bi-stat-label abbr { text-decoration: none; cursor: help; }
+.bi-stat-value { font-size: 21px; font-variant-numeric: tabular-nums; }
+
+/* Direction is carried by an arrow AND a word, never by colour alone. */
+.bi-delta { font-size: 11px; font-weight: 600; border-radius: 4px; padding: 1px 6px; width: fit-content; }
+.bi-delta-good { background: var(--teal-soft); color: var(--teal); }
+.bi-delta-bad  { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+.bi-delta-flat { background: var(--row); color: var(--muted); }
+
+.bi-note { font-size: 12px; margin: 8px 0 0; }
+.bi-sub { font-size: 15px; margin: 22px 0 10px; }
+
+.bi-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.bi-table th, .bi-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.bi-table th { position: sticky; top: 0; background: var(--panel); z-index: 1; font-size: 12px; color: var(--muted); }
+.bi-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.bi-table tbody tr:hover { background: var(--row); }
+
+.bi-band { font-size: 11px; border-radius: 4px; padding: 2px 7px; white-space: nowrap; }
+.bi-band-best   { background: var(--teal-soft); color: var(--teal); }
+.bi-band-steady { background: var(--row); color: var(--muted); }
+.bi-band-slow   { background: var(--amber-soft); color: var(--amber); }
+.bi-band-none   { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+
+.bi-trend {
+  display: flex; align-items: flex-end; gap: 4px; height: 160px;
+  padding: 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel); overflow-x: auto;
+}
+.bi-trend-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 26px; flex: 1; }
+.bi-bar { width: 100%; background: var(--teal); border-radius: 3px 3px 0 0; min-height: 2px; }
+/* A period with nothing REPORTED is a gap, not a zero-height bar sitting on the axis
+   next to real zeros. */
+.bi-bar-gap { background: repeating-linear-gradient(45deg, var(--line) 0 4px, transparent 4px 8px); height: 100% !important; opacity: 0.5; }
+.bi-trend-label { font-size: 10px; color: var(--muted); margin-top: 6px; white-space: nowrap; }
+
+.bi-unavailable { text-align: left; max-width: 640px; }
+.bi-unavailable p { margin: 8px 0 0; }
+
+@media (max-width: 720px) {
+  .bi-controls { flex-direction: column; align-items: stretch; }
+  .bi-stat { min-width: 0; }
+  .bi-trend { height: 120px; }
+}
+
+/* Known limitations, stated on the screen rather than left as a blank column. */
+.bi-gaps { margin: 0; padding-left: 20px; font-size: 13px; color: var(--muted); }
+.bi-gaps li { margin: 6px 0; }
+.bi-gaps strong { color: var(--ink); }
+
+/* Phase 5D additions. */
+.bi-band-unknown { background: var(--row); color: var(--muted); border: 1px dashed var(--line); }
+.bi-stat-bad { color: var(--red); }
+/* A modelled figure is marked inline, so the caveat survives a screenshot. */
+.bi-modelled { font-size: 10px; color: var(--amber); font-style: italic; cursor: help; }
+
+/* Two nav rows: the daily PO workflow, then read-only reporting. */
+.tabs-group {
+  font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--muted); align-self: center; margin-right: 10px; white-space: nowrap;
+}
+.tabs-bi { margin-top: -4px; }
+@media (max-width: 720px) { .tabs-group { display: none; } }
+
+/* PO Alerts: cards rather than a table, because a PO is read as a whole. */
+.bi-po-list { display: grid; gap: 12px; margin-top: 14px; }
+.bi-po {
+  border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--panel);
+}
+.bi-po-unread { box-shadow: inset 3px 0 0 var(--teal); }
+.bi-po header h3 { margin: 0 0 2px; font-size: 15px; }
+.bi-po header .muted { font-size: 12px; }
+.bi-po-facts {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 18px; margin: 12px 0 0;
+}
+.bi-po-facts dt { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.bi-po-facts dd { margin: 0; font-size: 13px; }
+.bi-date select {
+  font: inherit; padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--panel); color: var(--ink);
+}

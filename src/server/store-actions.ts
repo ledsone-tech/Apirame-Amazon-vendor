@@ -279,17 +279,33 @@ export async function putBatch(db: Db, user: AuthenticatedUser, body: StoredBatc
   return { batchId: String(batchId), lineCount: payload.length, reused: false };
 }
 
-/** Withdraws an upload. po_line cascades; the audit row survives. */
-export async function clearBatch(db: Db, _user: AuthenticatedUser, body: { market: unknown; poType: unknown }) {
+/**
+ * Withdraws an upload. po_line cascades; the audit row survives.
+ *
+ * `exceptId` is how a REPLACE is done safely. A new upload supersedes the previous
+ * PO for that market and type, but deleting first and inserting after would lose
+ * the old one if the insert then failed. So the caller stores the new batch, gets
+ * its id, and asks for everything else to go — nothing is removed until the
+ * replacement is safely in.
+ */
+export async function clearBatch(
+  db: Db,
+  _user: AuthenticatedUser,
+  body: { market: unknown; poType: unknown; exceptId?: unknown }
+) {
   const m = market(body.market);
   const p = poType(body.poType);
-  const { error } = await db
-    .from("po_batch")
-    .delete()
-    .eq("market", m)
-    .eq("po_type", p);
+
+  let q = db.from("po_batch").delete().eq("market", m).eq("po_type", p);
+  if (body.exceptId !== undefined && body.exceptId !== null && String(body.exceptId) !== "") {
+    const keep = String(body.exceptId);
+    if (!/^[0-9]+$/.test(keep)) throw new StoreError(400, "exceptId must be a batch id.");
+    q = q.neq("id", keep);
+  }
+
+  const { data, error } = await q.select("id");
   if (error) throw new StoreError(500, `Could not withdraw the upload: ${error.message}`);
-  return { cleared: true };
+  return { cleared: true, removed: (data ?? []).length };
 }
 
 // ---------------------------------------------------------------------------
@@ -485,15 +501,28 @@ export async function setLineDecision(
   const id = await poLineId(db, String(body.identity));
   const d = (body.decision ?? {}) as { sendQty?: unknown; warehouseManual?: unknown; note?: unknown };
 
+  // ABSENT IS NOT "CLEAR THIS". A field the caller did not mention keeps whatever
+  // is already stored; only an explicit null clears it.
+  //
+  // This cost an operator their work. Editing a Send Qty sent only `sendQty`, the
+  // omitted `warehouseManual` was written as NULL, and the warehouse override they
+  // had set a minute earlier was silently erased — while the screen, holding its
+  // own copy, went on showing "Unit 3 (manual)". The row was then on version 3 with
+  // warehouse_manual null, and the next edit failed as a phantom conflict:
+  // "changed by someone else (you had version 1, it is now 2)". Nobody else was
+  // there; the extra versions were this bug overwriting the row.
+  const hasSendQty = Object.prototype.hasOwnProperty.call(d, "sendQty");
+  const hasWarehouse = Object.prototype.hasOwnProperty.call(d, "warehouseManual");
+
   let sendQty: number | null = null;
-  if (d.sendQty !== undefined && d.sendQty !== null) {
+  if (hasSendQty && d.sendQty !== undefined && d.sendQty !== null) {
     const n = Math.trunc(Number(d.sendQty));
     if (!Number.isFinite(n) || n < 0) throw new StoreError(400, "sendQty must be 0 or more.");
     sendQty = n;
   }
 
   const warehouseManual =
-    d.warehouseManual === undefined || d.warehouseManual === null
+    !hasWarehouse || d.warehouseManual === undefined || d.warehouseManual === null
       ? null
       : str(d.warehouseManual, "warehouseManual", 64);
 
@@ -503,10 +532,15 @@ export async function setLineDecision(
     .eq("po_line_id", id)
     .maybeSingle();
 
+  const existing = current.data as
+    | { send_qty: number | null; warehouse_manual: string | null; version: number }
+    | null;
+
   const row = {
     po_line_id: id,
-    send_qty: sendQty,
-    warehouse_manual: warehouseManual,
+    // Merge: an omitted field keeps the stored value rather than nulling it.
+    send_qty: hasSendQty ? sendQty : (existing?.send_qty ?? null),
+    warehouse_manual: hasWarehouse ? warehouseManual : (existing?.warehouse_manual ?? null),
     note: d.note === undefined || d.note === null ? null : String(d.note).slice(0, 2000),
     updated_by: user.id,
   };
@@ -532,16 +566,16 @@ export async function setLineDecision(
     return { saved: true, version: 1 };
   }
 
-  const existing = current.data as { version: number };
+  const existingVersion = (current.data as { version: number }).version;
   const expected =
     body.expectedVersion === undefined || body.expectedVersion === null
       ? null
       : Number(body.expectedVersion);
 
-  if (expected !== null && expected !== existing.version) {
+  if (expected !== null && expected !== existingVersion) {
     throw new ConflictError(
       `This line was changed by someone else (you had version ${expected}, it is now ` +
-        `${existing.version}). Your change was not applied.`,
+        `${existingVersion}). Your change was not applied.`,
       current.data
     );
   }
@@ -552,7 +586,7 @@ export async function setLineDecision(
     .from("line_decision")
     .update(row)
     .eq("po_line_id", id)
-    .eq("version", existing.version)
+    .eq("version", existingVersion)
     .select("version")
     .maybeSingle();
 

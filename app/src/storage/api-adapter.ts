@@ -92,6 +92,21 @@ export class ApiAdapter implements StorageAdapter {
     if (!res.ok) {
       const message = String(payload.error ?? `The change could not be saved (HTTP ${res.status}).`);
       const conflict = payload.conflict === true || res.status === 409;
+      // On a conflict the server sends the row AS IT NOW STANDS. Adopting its
+      // version means the operator's next attempt succeeds instead of failing
+      // forever against a number this client can never reach on its own.
+      if (conflict && payload.current && typeof payload.current === "object") {
+        const cur = payload.current as { version?: unknown };
+        if (typeof cur.version === "number") {
+          if (key.startsWith("line:")) this.lineVersions.set(key.slice(5), cur.version);
+          else if (key.startsWith("fc:")) {
+            for (const k of this.fcVersions.keys()) {
+              if (k.endsWith(`#${key.slice(3)}`)) this.fcVersions.set(k, cur.version);
+            }
+          }
+        }
+      }
+
       this.onStatus({
         state: conflict ? "conflict" : "failed",
         key,
@@ -158,18 +173,34 @@ export class ApiAdapter implements StorageAdapter {
     };
   }
 
-  async putBatch(batch: StoredBatch): Promise<void> {
-    await this.call("batch", "putBatch", {
+  async putBatch(batch: StoredBatch): Promise<string> {
+    const res = await this.call("batch", "putBatch", {
       market: batch.market,
       poType: batch.poType,
       filename: batch.filename,
       header: batch.header,
       rows: batch.rows,
     });
+    // THE DATABASE'S id, not the placeholder the UI invented. Every decision made
+    // in this session is keyed on it, and po_line.batch_id is a bigint — a local
+    // id like "UK-Weekly-mwnhddcp" is rejected outright.
+    const id = res.batchId;
+    if (typeof id !== "string" || id === "") {
+      throw new ApiAdapterError(
+        "The PO was stored but the server did not say under which id, so decisions " +
+          "could not be attached to it. Reload the page before making changes.",
+        500
+      );
+    }
+    return id;
   }
 
-  async clearBatch(market: Market, poType: PoType): Promise<void> {
-    await this.call("batch", "clearBatch", { market, poType });
+  async clearBatch(market: Market, poType: PoType, exceptId?: string): Promise<void> {
+    await this.call("batch", "clearBatch", {
+      market,
+      poType,
+      ...(exceptId ? { exceptId } : {}),
+    });
   }
 
   // --- sheets -------------------------------------------------------------

@@ -267,11 +267,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         });
         if (cancelled || !seed.notes.length) return;
         if (seed.batch) {
-          await adapter.putBatch(seed.batch);
-          dispatch({ type: "batch", batch: seed.batch });
+          // Same rule as an upload: the store decides the id, not the seed file.
+          const seededId = await adapter.putBatch(seed.batch);
+          dispatch({ type: "batch", batch: { ...seed.batch, id: seededId } });
           const [ld, fd] = await Promise.all([
-            adapter.getLineDecisions(seed.batch.id),
-            adapter.getFcDecisions(seed.batch.id),
+            adapter.getLineDecisions(seededId),
+            adapter.getFcDecisions(seededId),
           ]);
           if (cancelled) return;
           dispatch({ type: "lineDecisions", decisions: ld });
@@ -451,9 +452,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // Parse BEFORE storing, so an invalid file is rejected with a clear
           // message and never replaces a good batch.
           const p = parsePoRows(rows);
-          const id = `${state.market}-${state.poType}-${Date.now().toString(36)}`;
-          const stored: StoredBatch = {
-            id,
+          // A PLACEHOLDER id. The store must not keep it: the database assigns the
+          // real one, and po_line.batch_id is a bigint, so decisions keyed on this
+          // string were rejected with `invalid input syntax for type bigint`.
+          const placeholder = `${state.market}-${state.poType}-${Date.now().toString(36)}`;
+          const draft: StoredBatch = {
+            id: placeholder,
             market: state.market,
             poType: state.poType,
             filename,
@@ -462,7 +466,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             header: p.header,
             rows: rows.map((r) => r.map((c) => String(c ?? ""))),
           };
-          await adapter.putBatch(stored);
+
+          // Store FIRST, then remove what it supersedes. The other order loses the
+          // existing PO if the upload then fails, which is the one outcome an
+          // operator cannot recover from.
+          const id = await adapter.putBatch(draft);
+          const stored: StoredBatch = { ...draft, id };
+
+          // A new upload REPLACES the previous PO for this market and type.
+          // Without this every upload stacked up and only the newest was visible,
+          // so an operator could not tell which PO they were looking at — and the
+          // hidden ones kept their decisions, waiting to resurface.
+          await adapter.clearBatch(state.market, state.poType, id);
+
           dispatch({ type: "batch", batch: stored });
           await reloadDecisions(id);
           dispatch({
@@ -505,28 +521,62 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
 
       async setLineDecision(identity, d) {
-        if (!batchId) return;
-        const next = { ...state.lineDecisions };
+        if (!batchId) {
+          // Was a silent `return`. An operator changing a warehouse with no batch
+          // loaded saw the control snap back and no reason why.
+          dispatch({
+            type: "error",
+            error: "No PO is loaded, so there is nothing to save that decision against.",
+          });
+          return;
+        }
+
+        const previous = state.lineDecisions;
+        const next = { ...previous };
         const isEmpty =
           (d.sendQty === undefined || d.sendQty === null) &&
           (d.warehouseManual === undefined || d.warehouseManual === null);
-        if (isEmpty) {
-          delete next[identity];
-          await adapter.clearLineDecision(batchId, identity);
-        } else {
-          next[identity] = d;
-          await adapter.setLineDecision(batchId, identity, d);
-        }
+        if (isEmpty) delete next[identity];
+        else next[identity] = d;
+
+        // OPTIMISTIC: show the operator's choice immediately. The update used to
+        // happen only AFTER the server replied, so a failed save left the control
+        // silently reverted — the change looked as though it had simply not
+        // registered, which is indistinguishable from a broken dropdown.
         dispatch({ type: "lineDecisions", decisions: next });
+
+        try {
+          if (isEmpty) await adapter.clearLineDecision(batchId, identity);
+          else await adapter.setLineDecision(batchId, identity, d);
+        } catch (err) {
+          // Put the old value back AND say so. Never leave a decision on screen
+          // that the server rejected.
+          dispatch({ type: "lineDecisions", decisions: previous });
+          dispatch({
+            type: "error",
+            error: `That change was NOT saved: ${describe(err)}`,
+          });
+          throw err;
+        }
       },
 
       async setFcDecision(fcCode, k) {
-        if (!batchId) return;
-        const next = { ...state.fcDecisions };
+        if (!batchId) {
+          dispatch({ type: "error", error: "No PO is loaded, so Keep/Cut cannot be saved." });
+          return;
+        }
+        const previous = state.fcDecisions;
+        const next = { ...previous };
         if (k === null) delete next[fcCode];
         else next[fcCode] = k;
-        await adapter.setFcDecision(batchId, fcCode, k);
         dispatch({ type: "fcDecisions", decisions: next });
+        try {
+          await adapter.setFcDecision(batchId, fcCode, k);
+        } catch (err) {
+          dispatch({ type: "fcDecisions", decisions: previous });
+          dispatch({ type: "error", error: `Keep/Cut was NOT saved: ${describe(err)}` });
+          throw err;
+        }
       },
 
       async setMappingOverride(asin, o) {

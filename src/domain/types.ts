@@ -42,7 +42,23 @@ export interface MarketConfig {
   readonly warehouseIds: readonly [number, number, number, number];
   /** `order_management.orders.market_place` values, for the 30-day seller sales query. */
   readonly marketPlaceIds: readonly string[];
-  /** Whether vendor sales exist for this market (verified: UK only). */
+  /**
+   * Amazon's own marketplace id, as `amazon_vendor_sales.marketplace_id` carries it.
+   * Distinct from `marketPlaceIds` above, which are LEDSone's internal
+   * `order_management.market_place` row ids — the two are easy to confuse and name
+   * almost the same thing.
+   */
+  readonly amazonMarketplaceId: string;
+  /** The currency vendor figures arrive in. Verified single-valued per market. */
+  readonly vendorCurrency: string;
+  /**
+   * Whether Amazon Vendor (1P) sales exist for this market.
+   *
+   * UK only, and that is a FACT ABOUT THE BUSINESS, not a missing feed: confirmed
+   * 2026-11-20 that LEDSone does not trade 1P in Germany. A DE vendor screen must
+   * therefore say "no Vendor data for this market" rather than render as though
+   * data were on its way. See docs/phase5/feasibility-matrix.md (RC3).
+   */
   readonly hasVendorSales: boolean;
 }
 
@@ -52,7 +68,13 @@ export const MARKETS: Record<Market, MarketConfig> = {
     units: ["F2&F3", "Unit 3", "Unit 4"],
     columns: ["F2&F3", "Unit 3", "Unit 4"],
     warehouseIds: [33, 1, 8, 6],
-    marketPlaceIds: ["23", "10"],
+    // Corrected 2026-11-20: this read ["23", "10"], but 10 is GERMANY'S id, so a UK
+    // seller-sales query would have silently included DE orders. Declared in Phase 1
+    // and never consumed, so nothing depended on the wrong value; Phase 5 is the
+    // first caller. Verified against order_management.market_place: UK = 23, DE = 10.
+    marketPlaceIds: ["23"],
+    amazonMarketplaceId: "A1F83G8C2ARO7P",
+    vendorCurrency: "GBP",
     hasVendorSales: true,
   },
   DE: {
@@ -61,6 +83,9 @@ export const MARKETS: Record<Market, MarketConfig> = {
     columns: ["Duisburg", "Trossingen S", "Trossingen K"],
     warehouseIds: [5, 7, 10, -1],
     marketPlaceIds: ["10"],
+    amazonMarketplaceId: "A1PA6795UKMFR9",
+    // Stated for completeness. No DE vendor row exists, so nothing reads it today.
+    vendorCurrency: "EUR",
     hasVendorSales: false,
   },
 };
