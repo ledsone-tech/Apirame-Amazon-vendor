@@ -34,7 +34,12 @@ import {
   totalsFor,
   type DateWindow,
 } from "../../src/domain/vendor/analytics.js";
-import type { VendorPeriod, VendorPeriodType } from "../../src/domain/vendor/types.js";
+import {
+  readVendorPeriods,
+  readVendorFreshness,
+  isPartialCurrentPeriod,
+} from "../../src/server/vendor-read.js";
+import type { VendorPeriodType } from "../../src/domain/vendor/types.js";
 import { MARKETS, type Market } from "../../src/domain/types.js";
 
 export const config = { runtime: "nodejs", maxDuration: 60 };
@@ -47,101 +52,10 @@ const JSON_HEADERS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
-const PAGE = 1_000;
-/** Rows one request may read. The MONTH table is ~19k in total. */
-const MAX_ROWS = 60_000;
 /** ASINs returned. Beyond this a table is not readable anyway, and the UI paginates. */
 const MAX_ASINS = 2_000;
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Reads every stored period in the window, paging. */
-async function readPeriods(
-  db: SupabaseClient,
-  periodType: VendorPeriodType,
-  window: DateWindow
-): Promise<VendorPeriod[]> {
-  const out: VendorPeriod[] = [];
-
-  for (let from = 0; from < MAX_ROWS; from += PAGE) {
-    const page = await db
-      .from("vendor_sales_period")
-      .select(
-        "asin, period_type, start_date, end_date, marketplace_id, currency_code, " +
-          "ordered_units, ordered_revenue, shipped_units, shipped_cogs, shipped_revenue, " +
-          "customer_returns, last_updated_date"
-      )
-      .eq("period_type", periodType)
-      .gte("start_date", window.from)
-      .lte("start_date", window.to)
-      .order("start_date", { ascending: true })
-      .order("asin", { ascending: true })
-      .range(from, from + PAGE - 1);
-
-    if (page.error) throw new Error(`vendor_sales_period: ${page.error.message}`);
-    const rows = (page.data ?? []) as unknown as Record<string, unknown>[];
-
-    for (const r of rows) {
-      // A stored null stays null all the way to the screen. `?? 0` anywhere on this
-      // path would turn "Amazon reported nothing" into "it sold nothing".
-      const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
-      out.push({
-        asin: String(r["asin"]),
-        periodType: String(r["period_type"]) as VendorPeriodType,
-        startDate: String(r["start_date"]).slice(0, 10),
-        endDate: String(r["end_date"]).slice(0, 10),
-        marketplaceId: String(r["marketplace_id"]),
-        currencyCode: String(r["currency_code"]),
-        orderedUnits: num(r["ordered_units"]),
-        orderedRevenue: num(r["ordered_revenue"]),
-        shippedUnits: num(r["shipped_units"]),
-        shippedCogs: num(r["shipped_cogs"]),
-        shippedRevenue: num(r["shipped_revenue"]),
-        customerReturns: num(r["customer_returns"]),
-        lastUpdatedDate: r["last_updated_date"] ? String(r["last_updated_date"]).slice(0, 10) : null,
-      });
-    }
-
-    if (rows.length < PAGE) break;
-  }
-
-  return out;
-}
-
-async function readFreshness(db: SupabaseClient, periodType: VendorPeriodType) {
-  const run = await db
-    .from("sync_run")
-    .select("status, started_at, finished_at, rows_read, rows_written, error")
-    .eq("job", `sync-vendor-sales:${periodType}`)
-    .order("started_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const cover = await db
-    .from("vendor_sales_period")
-    .select("start_date, end_date, last_updated_date, synced_at")
-    .eq("period_type", periodType)
-    .order("start_date", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const first = await db
-    .from("vendor_sales_period")
-    .select("start_date")
-    .eq("period_type", periodType)
-    .order("start_date", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  return {
-    lastRun: run.data ?? null,
-    newestPeriodStart: (cover.data as { start_date?: string } | null)?.start_date ?? null,
-    newestPeriodEnd: (cover.data as { end_date?: string } | null)?.end_date ?? null,
-    lastUpdatedDate: (cover.data as { last_updated_date?: string } | null)?.last_updated_date ?? null,
-    syncedAt: (cover.data as { synced_at?: string } | null)?.synced_at ?? null,
-    earliestPeriodStart: (first.data as { start_date?: string } | null)?.start_date ?? null,
-  };
-}
 
 export async function GET(req: Request): Promise<Response> {
   let env;
@@ -199,9 +113,9 @@ export async function GET(req: Request): Promise<Response> {
     const prev = previousWindow(window, periodType);
 
     const [current, previous, freshness] = await Promise.all([
-      readPeriods(db, periodType, window),
-      readPeriods(db, periodType, prev),
-      readFreshness(db, periodType),
+      readVendorPeriods(db, periodType, window),
+      readVendorPeriods(db, periodType, prev),
+      readVendorFreshness(db, periodType),
     ]);
 
     const totals = totalsFor(current);
@@ -209,13 +123,8 @@ export async function GET(req: Request): Promise<Response> {
     const ranked = byAsin(current);
     const banded = bandAsins(ranked).slice(0, MAX_ASINS);
 
-    // The current period is partial whenever the window runs to or past the end of
-    // what Amazon has published. Stated as a flag so the UI never has to infer it.
-    const today = new Date().toISOString().slice(0, 10);
-    const partialCurrentPeriod =
-      freshness.newestPeriodEnd !== null && to >= freshness.newestPeriodEnd && today <= to
-        ? true
-        : freshness.lastUpdatedDate !== null && to > freshness.lastUpdatedDate;
+    // Stated as a flag so the UI never has to infer it from dates.
+    const partialCurrentPeriod = isPartialCurrentPeriod(freshness, to);
 
     return json({
       market,

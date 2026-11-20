@@ -697,3 +697,8 @@ tr.st-movedaway > td:first-child { box-shadow: inset 3px 0 0 var(--muted); }
   .bi-stat { min-width: 0; }
   .bi-trend { height: 120px; }
 }
+
+/* Known limitations, stated on the screen rather than left as a blank column. */
+.bi-gaps { margin: 0; padding-left: 20px; font-size: 13px; color: var(--muted); }
+.bi-gaps li { margin: 6px 0; }
+.bi-gaps strong { color: var(--ink); }

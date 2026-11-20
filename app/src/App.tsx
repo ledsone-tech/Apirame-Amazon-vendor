@@ -6,6 +6,7 @@ import { EditLineSheet } from "./components/EditLineSheet.js";
 import { WholeMapping } from "./components/WholeMapping.js";
 import { StockCheck } from "./components/StockCheck.js";
 import { SalesAnalytics } from "./components/SalesAnalytics.js";
+import { ReturnTracking } from "./components/ReturnTracking.js";
 import { SaveIndicator } from "./components/SaveIndicator.js";
 import { StockAge } from "./components/StockAge.js";
 import type { Market, PoType } from "@domain/types.js";
@@ -15,9 +16,9 @@ import type { Market, PoType } from "@domain/types.js";
  * screens alongside them rather than inside them, so the PO workflow an operator
  * uses every day is exactly where it was.
  */
-type Tab = "edit" | "map" | "stock" | "sales";
+type Tab = "edit" | "map" | "stock" | "sales" | "returns";
 
-const TABS: readonly Tab[] = ["edit", "map", "stock", "sales"];
+const TABS: readonly Tab[] = ["edit", "map", "stock", "sales", "returns"];
 
 export function App() {
   const store = useStore();
@@ -181,6 +182,9 @@ export function App() {
           <button role="tab" aria-selected={tab === "sales"} onClick={() => selectTab("sales")}>
             Sales Analytics
           </button>
+          <button role="tab" aria-selected={tab === "returns"} onClick={() => selectTab("returns")}>
+            Returns
+          </button>
         </nav>
 
         <div className="panel" role="tabpanel">
@@ -192,8 +196,10 @@ export function App() {
             <WholeMapping />
           ) : tab === "stock" ? (
             <StockCheck />
-          ) : (
+          ) : tab === "sales" ? (
             <SalesAnalytics />
+          ) : (
+            <ReturnTracking />
           )}
         </div>
       </div>
