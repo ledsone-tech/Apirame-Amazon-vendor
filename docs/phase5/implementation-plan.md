@@ -251,7 +251,7 @@ LEDSone access in tests is read-only, as enforced by GRANT.
 | **5A** | Discovery, source map, feasibility, this plan | **Complete — awaiting review** |
 | **5B** | Migrations; adapters; normalisation; sync jobs; data-quality layer; mapping-bridge measurement | **Complete** — `0005`/`0006` validated (12 checks), ingestion idempotent by key, bridge measured at 99.7% / 73.5% |
 | **5C** | Module 8 Sales Analytics, then Modules 3 + 5 Returns | **Complete — see §9** |
-| **5D** | Module 2 No-Sales; Module 6 Stock + availability recommendations | Three no-sales states correct; no auto Amazon write exists in the codebase |
+| **5D** | Module 2 No-Sales; Module 6 Stock + availability recommendations | **Complete — see §10** |
 | **5E** | Module 1 PO Alerts; Module 4 FBM; Module 9 BTR registry | Notifications labelled "New imported PO"; FBM scores publish missing signals |
 | **5F** | Module 7 shell; Sync Health; full QA, security audit, readiness report | All suites green; no secret in any bundle; final report per brief §21 |
 
@@ -332,3 +332,60 @@ deployed function reaches the replica, and that the first real sync writes what 
 expected. Those are the first items of 5F, and they need a deployment.
 
 Per brief §20, **nothing has been deployed and no remote database has been touched**.
+
+---
+
+## 10. Phase 5D status (2026-11-20)
+
+### Module 2 — No Sales · **COMPLETE WITHIN WHAT THE DATA ALLOWS**
+
+Four states, measured against the replica for 2026-08-01 → 2026-10-31 over the 1,115
+ASINs with MONTH history:
+
+| State | Count |
+|---|---|
+| `SOLD` | 861 |
+| **`NO_SALES_DATA`** | **210** |
+| `CONFIRMED_ZERO` | **42** |
+| `INSUFFICIENT_HISTORY` | 2 |
+
+**A naive report names 252 non-sellers when there are 42.** The 210 are products with
+history but no rows at all in the window — Amazon did not report them, which is not the
+same as their having failed to sell. This is the module's strongest justification, and
+it is pinned by a test.
+
+*Correction:* an earlier draft claimed 144 ASINs were `INSUFFICIENT_HISTORY`. 144 are
+newer than the window, but 142 of them sold, so only 2 land in that state.
+
+**Stock value is MODELLED** at 20% of the sheet's FBM price, from the authorised BLOS
+rate seeded in `0007` with its provenance. Marked `modelled` inline so the caveat
+survives a screenshot, and `NONE` where either quantity or price is missing — never £0.
+
+### Module 6 — Stock Availability · **COMPLETE; AUTO-LISTING BLOCKED BY POLICY**
+
+Per-SKU thresholds (falling back to the existing global default of 50), low-stock and
+back-in-stock detection, stock history from the snapshots the daily refresh already
+writes, days-of-cover as an explicit *indicator*, and unmatched-threshold warnings.
+
+Requirement 3.6's automatic listing change is **not implemented and will not be**: two of
+the three states are named `RECOMMEND_`, no value in the enum or the type can assert that
+Amazon was changed, and the screen states it. Nothing writes to LEDSone; Send Qty is
+untouched.
+
+### Migration `0007` — and a trap avoided
+
+Adds `cost_rate` and exposes `fbm_price` / `vendor_price` on `mapping_resolved`.
+
+Replacing that view was the risk: migration `0004` fixed a real RLS bypass on it and
+warned in its own comments that *"a future create or replace view that forgot the setting
+would re-open it"*. This was that migration. `security_invoker = true` and the `anon`
+revoke are re-asserted, and **CHECK 13** now proves both — so the next person to touch
+the view finds a failing test rather than a silent data leak. 16 constraint checks pass.
+
+### Still not verified
+
+Unchanged from §9: the end-to-end path has not been run, because no Supabase credentials
+exist here. 5D adds two dependencies worth naming — the No Sales screen needs a mapping
+sheet loaded and at least one stock snapshot, and back-in-stock needs **two** snapshots,
+since it is a transition. Both are stated on screen when absent rather than rendering as
+zeros.
