@@ -157,10 +157,25 @@ a reimplementation — so these are the numbers the application itself would get
 The earlier no-sales counts in this section were computed on the naive bridge and understate
 the population; they are superseded by the table above and will be recomputed in 5C.
 
-**Three states must stay distinct and must never collapse into "0":**
-`CONFIRMED_ZERO` (ASIN has history, 3-month sum is 0) · `NO_SALES_DATA` (ASIN absent from
-`amazon_vendor_sales` entirely) · `INSUFFICIENT_HISTORY` (first period < 3 months ago — **144
-ASINs today**, 13% of the catalogue).
+**Four states must stay distinct and must never collapse into "0".** Measured on the replica
+2026-11-20 for the window 2026-08-01 → 2026-10-31; these sum to the 1,115 ASINs with MONTH
+history:
+
+| State | Count | Meaning |
+|---|---|---|
+| `SOLD` | 861 | units shipped in the window |
+| **`NO_SALES_DATA`** | **210** | has history, but **no rows at all** in the window |
+| `CONFIRMED_ZERO` | **42** | rows cover the window and every one reported 0 |
+| `INSUFFICIENT_HISTORY` | 2 | first period starts after the window opens |
+
+> **A naive "three-month sum is zero" report names 252 non-sellers when there are 42** — a
+> sixfold overstatement, wrong about 210 products that Amazon simply did not report in those
+> months. This is the single strongest argument for the module existing at all.
+>
+> An earlier draft of this document put 144 ASINs in `INSUFFICIENT_HISTORY`. That was wrong:
+> 144 ASINs are *newer* than the window, but 142 of them sold, so only 2 land in that state.
+> The state is rare today and still worth keeping — it is the difference between a launch and
+> a failure, and the count moves with every launch.
 
 ### Module 3 — Return Tracking · source: **`amazon_vendor_sales.customer_returns`**
 

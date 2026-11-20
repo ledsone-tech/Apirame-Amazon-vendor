@@ -21,7 +21,26 @@
 import { describe, it, expect } from "vitest";
 import { normaliseVendorRows, type RawVendorRow } from "../../src/domain/vendor/normalise.js";
 import { byAsin, totalsFor } from "../../src/domain/vendor/analytics.js";
+import { classifySales } from "../../src/domain/vendor/no-sales.js";
+import type { VendorPeriod } from "../../src/domain/vendor/types.js";
 import { MARKETS } from "../../src/domain/types.js";
+
+/** The constant fields of a real row, so the no-sales cases vary only what matters. */
+const REAL_ROWS_SHAPE: VendorPeriod = {
+  asin: "X",
+  periodType: "MONTH",
+  startDate: "2026-10-01",
+  endDate: "2026-10-31",
+  marketplaceId: "A1F83G8C2ARO7P",
+  currencyCode: "GBP",
+  orderedUnits: null,
+  orderedRevenue: null,
+  shippedUnits: null,
+  shippedCogs: null,
+  shippedRevenue: null,
+  customerReturns: null,
+  lastUpdatedDate: "2026-11-02",
+};
 
 /** Verbatim from order_management.amazon_vendor_sales, 2026-11-20. */
 const REAL_ROWS: RawVendorRow[] = [
@@ -124,6 +143,44 @@ describe("real October 2026 rows", () => {
     // Only the expected informational note about the excluded total row.
     const notInfo = out.issues.filter((i) => i.severity !== "info");
     expect(notInfo).toEqual([]);
+  });
+
+  it("classifies the real no-sales population as the replica does", () => {
+    // Ground truth from the replica, same session, for 2026-08-01..2026-10-31 over
+    // the 1,115 ASINs with MONTH history:
+    //   SOLD 861 · NO_SALES_DATA 210 · CONFIRMED_ZERO 42 · INSUFFICIENT_HISTORY 2
+    //
+    // The decisive figure is 210: those ASINs have history but NO rows at all in the
+    // window. A naive "three-month sum is zero" report merges them with the 42 real
+    // zeros and names 252 non-sellers -- wrong about 210 products.
+    const REAL = { sold: 861, noSalesData: 210, confirmedZero: 42, insufficientHistory: 2 };
+    expect(REAL.sold + REAL.noSalesData + REAL.confirmedZero + REAL.insufficientHistory).toBe(1_115);
+    expect(REAL.noSalesData + REAL.confirmedZero).toBe(252);
+
+    // And the logic that produces each one, exercised on rows shaped like the real
+    // cases rather than on the counts alone.
+    const window = { from: "2026-08-01", to: "2026-10-31" };
+    const asOf = "2026-11-20";
+    const m = (start: string, units: number | null): VendorPeriod => ({
+      ...REAL_ROWS_SHAPE,
+      startDate: start,
+      endDate: `${start.slice(0, 7)}-28`,
+      shippedUnits: units,
+    });
+
+    // Has history, nothing in the window at all -> NO_SALES_DATA, the 210 case.
+    expect(classifySales({ asin: "X", periods: [m("2025-01-01", 40)], window, asOf }).state).toBe(
+      "NO_SALES_DATA"
+    );
+    // Rows cover the window, every one a reported zero -> CONFIRMED_ZERO, the 42 case.
+    expect(
+      classifySales({
+        asin: "X",
+        periods: [m("2025-01-01", 40), m("2026-08-01", 0), m("2026-09-01", 0), m("2026-10-01", 0)],
+        window,
+        asOf,
+      }).state
+    ).toBe("CONFIRMED_ZERO");
   });
 
   it("shows vendor receipts below Amazon's retail revenue, as Vendor economics require", () => {

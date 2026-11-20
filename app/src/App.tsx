@@ -7,6 +7,8 @@ import { WholeMapping } from "./components/WholeMapping.js";
 import { StockCheck } from "./components/StockCheck.js";
 import { SalesAnalytics } from "./components/SalesAnalytics.js";
 import { ReturnTracking } from "./components/ReturnTracking.js";
+import { NoSales } from "./components/NoSales.js";
+import { StockAvailability } from "./components/StockAvailability.js";
 import { SaveIndicator } from "./components/SaveIndicator.js";
 import { StockAge } from "./components/StockAge.js";
 import type { Market, PoType } from "@domain/types.js";
@@ -16,9 +18,30 @@ import type { Market, PoType } from "@domain/types.js";
  * screens alongside them rather than inside them, so the PO workflow an operator
  * uses every day is exactly where it was.
  */
-type Tab = "edit" | "map" | "stock" | "sales" | "returns";
+type Tab = "edit" | "map" | "stock" | "sales" | "returns" | "nosales" | "availability";
 
-const TABS: readonly Tab[] = ["edit", "map", "stock", "sales", "returns"];
+/**
+ * Two groups, because they are two jobs.
+ *
+ * Operations is the daily PO workflow and is EXACTLY as it was before Phase 5 — same
+ * components, same hashes, same behaviour. Business Intelligence is read-only
+ * reporting added alongside it. Keeping them in one undifferentiated row of seven
+ * tabs would have buried the workflow an operator uses every morning.
+ */
+const OPERATIONS: readonly { tab: Tab; label: (m: string) => string }[] = [
+  { tab: "edit", label: () => "Edit Line Sheet" },
+  { tab: "map", label: (m) => `Whole Mapping (${m})` },
+  { tab: "stock", label: (m) => `Stock Check (${m})` },
+];
+
+const INTELLIGENCE: readonly { tab: Tab; label: (m: string) => string }[] = [
+  { tab: "sales", label: () => "Sales Analytics" },
+  { tab: "returns", label: () => "Returns" },
+  { tab: "nosales", label: () => "No Sales" },
+  { tab: "availability", label: () => "Stock Availability" },
+];
+
+const TABS: readonly Tab[] = [...OPERATIONS, ...INTELLIGENCE].map((t) => t.tab);
 
 export function App() {
   const store = useStore();
@@ -169,22 +192,31 @@ export function App() {
           </div>
         )}
 
-        <nav className="tabs" role="tablist">
-          <button role="tab" aria-selected={tab === "edit"} onClick={() => selectTab("edit")}>
-            Edit Line Sheet
-          </button>
-          <button role="tab" aria-selected={tab === "map"} onClick={() => selectTab("map")}>
-            Whole Mapping ({state.market})
-          </button>
-          <button role="tab" aria-selected={tab === "stock"} onClick={() => selectTab("stock")}>
-            Stock Check ({state.market})
-          </button>
-          <button role="tab" aria-selected={tab === "sales"} onClick={() => selectTab("sales")}>
-            Sales Analytics
-          </button>
-          <button role="tab" aria-selected={tab === "returns"} onClick={() => selectTab("returns")}>
-            Returns
-          </button>
+        <nav className="tabs" role="tablist" aria-label="Operations">
+          <span className="tabs-group">Operations</span>
+          {OPERATIONS.map((t) => (
+            <button
+              key={t.tab}
+              role="tab"
+              aria-selected={tab === t.tab}
+              onClick={() => selectTab(t.tab)}
+            >
+              {t.label(state.market)}
+            </button>
+          ))}
+        </nav>
+        <nav className="tabs tabs-bi" role="tablist" aria-label="Business intelligence">
+          <span className="tabs-group">Business Intelligence</span>
+          {INTELLIGENCE.map((t) => (
+            <button
+              key={t.tab}
+              role="tab"
+              aria-selected={tab === t.tab}
+              onClick={() => selectTab(t.tab)}
+            >
+              {t.label(state.market)}
+            </button>
+          ))}
         </nav>
 
         <div className="panel" role="tabpanel">
@@ -198,8 +230,12 @@ export function App() {
             <StockCheck />
           ) : tab === "sales" ? (
             <SalesAnalytics />
-          ) : (
+          ) : tab === "returns" ? (
             <ReturnTracking />
+          ) : tab === "nosales" ? (
+            <NoSales />
+          ) : (
+            <StockAvailability />
           )}
         </div>
       </div>

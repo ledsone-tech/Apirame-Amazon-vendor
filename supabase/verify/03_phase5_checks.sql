@@ -282,3 +282,63 @@ where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity
                     'vendor_sales_period','sku_cost','sku_stock_threshold',
                     'availability_reco','alert_rule','alert_event',
                     'notification_read','btr_item','po_lifecycle','reference_price');
+
+-- ---------------------------------------------------------------------------
+\echo '--- CHECK 13: replacing mapping_resolved did not re-open the RLS bypass ---'
+-- Migration 0004 fixed a real bypass: a view executes as its OWNER unless declared
+-- security_invoker, and Supabase grants SELECT on public views to anon by default,
+-- so the whole mapping sheet was readable with the public anon key. 0007 replaces
+-- that view, and 0004's own comments warned that a later CREATE OR REPLACE would
+-- undo the fix. This proves it did not.
+-- ---------------------------------------------------------------------------
+select case
+         when (select reloptions::text from pg_class where relname = 'mapping_resolved')
+              like '%security_invoker=true%'
+           then 'CHECK 13 PASS: mapping_resolved still executes as the caller'
+         else 'CHECK 13 FAIL: security_invoker was lost by a later migration'
+       end as result;
+
+select case
+         when not has_table_privilege('anon', 'mapping_resolved', 'SELECT')
+           then 'CHECK 13b PASS: anon cannot select the mapping view'
+         else 'CHECK 13b FAIL: the public anon key can read the mapping sheet'
+       end as result;
+
+-- ---------------------------------------------------------------------------
+\echo '--- CHECK 14: the mapping view exposes the sheet prices ---'
+-- ---------------------------------------------------------------------------
+select case
+         when count(*) = 2
+           then 'CHECK 14 PASS: fbm_price and vendor_price are exposed'
+         else 'CHECK 14 FAIL: price columns missing from mapping_resolved'
+       end as result
+from information_schema.columns
+where table_name = 'mapping_resolved' and column_name in ('fbm_price', 'vendor_price');
+
+-- ---------------------------------------------------------------------------
+\echo '--- CHECK 15: the cost rate is present, scoped, and singular ---'
+-- The rate is a copy of another system''s figure, so its provenance has to survive.
+-- approved_by stays NULL because nobody here signed off a cost: every value derived
+-- from it renders as MODELLED.
+-- ---------------------------------------------------------------------------
+select case
+         when count(*) = 1
+              and max(pct_of_selling_price) = 20
+              and max(source_key) like 'blos:%'
+              and max(scope) like '%merchant%'
+           then 'CHECK 15 PASS: one live UK rate, 20%, traceable to BLOS, merchant-scoped'
+         else 'CHECK 15 FAIL: the cost rate is missing, duplicated or untraceable'
+       end as result
+from cost_rate
+where market = 'UK' and effective_to is null;
+
+begin;
+do $$
+begin
+  insert into cost_rate (scope, market, pct_of_selling_price, source_key)
+  values ('second', 'UK', 25, 'test');
+  raise notice 'CHECK 15b FAIL: two live rates for one market';
+exception when unique_violation then
+  raise notice 'CHECK 15b PASS: a second live rate for UK is refused';
+end $$;
+rollback;

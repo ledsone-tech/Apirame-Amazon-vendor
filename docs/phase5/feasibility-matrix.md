@@ -91,7 +91,9 @@ reserved for a future authorised API.
 **Works:** the rule itself, from `MONTH` grain (**not** `DAY` — daily history starts
 2026-08-16 and would falsely flag everything older). Last-sale date, days-without-sales,
 UK filter, and the three distinct states (`CONFIRMED_ZERO` / `NO_SALES_DATA` /
-`INSUFFICIENT_HISTORY` — **144 ASINs are in the third state today**).
+`INSUFFICIENT_HISTORY`). Measured 2026-11-20 over 1,115 ASINs: **861 SOLD, 210 NO_SALES_DATA,
+42 CONFIRMED_ZERO, 2 INSUFFICIENT_HISTORY** — so a naive "three-month sum is zero" report names
+**252 non-sellers when there are 42**.
 **Blocked:** stock value is now **MODELLED** rather than blocked (RC1, partly resolved).
 **Risk RETIRED 2026-11-20.** The ASIN→stock bridge was measured through the real
 `stockQuerySkus()` decomposition: **1,112 of 1,115 Vendor ASINs (99.7%) reach a correct SKU**,
